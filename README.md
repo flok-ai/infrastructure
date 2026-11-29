@@ -244,12 +244,13 @@ The network rules let every node reach these services. Only the identity grants 
 | `ai-sdlc-kubelet-mi` | AKS nodes | AcrPull → registry |
 | `ai-sdlc-agent-images-github-push-mi` | GitHub `flok-ai/agent-images`, `production` environment | AcrPush → registry |
 | `ai-sdlc-platform-services-github-push-mi` | GitHub `flok-ai/platform-services`, `production` environment | AcrPush → registry |
-| `ai-sdlc-github-broker-github-push-mi` | GitHub `flok-ai/github-broker`, `production` environment | AcrPush → registry |
+| `ai-sdlc-github-broker-github-push-mi` | GitHub `flok-ai/github-broker`, `production` environment | AcrPush and Container Registry Data Importer and Data Reader → registry |
 | `platform-stop-github-mi` | GitHub `flok-ai/infrastructure`, `prod` environment | Azure Kubernetes Service Contributor Role → cluster; Contributor → PostgreSQL server |
 | Key Vault CSI add-on identity | AKS-managed, on every node | None |
 
 ## Unverified
 
+- For [#57](https://github.com/flok-ai/infrastructure/issues/57), review `make plan-identities` for exactly one added role assignment and zero changes or removals. After applying, manually dispatch the broker’s [release workflow](https://github.com/flok-ai/github-broker/actions/workflows/release.yaml) on `main` for a commit with a published `sha-<full-commit>` tag. Verify that the version and SHA tags have the same manifest digest and that CI still pushes images on merge to `main`.
 - Review the [ADR-017 cleanup plans](./docs/deployment.md#retire-hmac-credentials-after-adr-017-cutover) and verify a full workflow run after applying the cleanup.
 - After the platform stop schedule change reaches the default branch, verify that GitHub schedules a run for 20:17 in `Europe/Berlin`. Check actual start times in Actions for scheduling delays.
 - Verify that applying the [temporary public access override](./docs/deployment.md#temporary-access-from-changing-ip-addresses) permits authorized Key Vault, Blob Storage, and PostgreSQL access from an unlisted IPv4 address. After applying the rollback, confirm that fresh connections from that address are blocked and existing allowlisted clients still work.
