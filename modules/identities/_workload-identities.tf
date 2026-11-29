@@ -9,8 +9,4 @@ resource "azurerm_user_assigned_identity" "workloads" {
   resource_group_name = azurerm_resource_group.identities_rg.name
   location            = azurerm_resource_group.identities_rg.location
   tags                = var.tags
-
-  lifecycle {
-    prevent_destroy = true
-  }
 }

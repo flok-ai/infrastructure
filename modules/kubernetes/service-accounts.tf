@@ -7,7 +7,7 @@
 # Pods also need the label `azure.workload.identity/use: "true"` - set in their own manifests.
 
 locals {
-  platform_service_accounts = merge([
+  federated_service_accounts = merge([
     for key, wi in var.workload_identities : {
       for sa in wi.service_accounts : "${wi.namespace}/${sa}" => {
         identity  = key
@@ -16,6 +16,15 @@ locals {
       }
     }
   ]...)
+
+  # Keep the existing foreman ServiceAccount address after removing Azure federation.
+  platform_service_accounts = merge(local.federated_service_accounts, {
+    "${var.agents_namespace}/foreman" = {
+      identity  = null
+      namespace = var.agents_namespace
+      name      = "foreman"
+    }
+  })
 }
 
 resource "kubernetes_service_account_v1" "platform" {
@@ -24,7 +33,7 @@ resource "kubernetes_service_account_v1" "platform" {
   metadata {
     name      = each.value.name
     namespace = kubernetes_namespace_v1.ns[each.value.namespace].metadata[0].name
-    annotations = {
+    annotations = each.value.identity == null ? {} : {
       "azure.workload.identity/client-id" = var.workload_client_ids[each.value.identity]
     }
   }

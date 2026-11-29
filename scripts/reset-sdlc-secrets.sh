@@ -2,8 +2,6 @@
 set -euo pipefail
 
 # Real values replace the initialization placeholders; the GitHub App key is untouched.
-admin_token_secret='platform-services-admin-token'
-hmac_key_secret='platform-services-hmac-key'
 gpg_private_key_secret='agent-gpg-private-key'
 gpg_public_key_secret='agent-gpg-public-key'
 gpg_fingerprint_secret='agent-gpg-fingerprint'
@@ -68,16 +66,9 @@ gpg \
   --export "$fingerprint"
 printf '%s' "$fingerprint" > "$temp_dir/$gpg_fingerprint_secret"
 
-# Keep token values out of process arguments and terminal output.
-for secret_name in "$admin_token_secret" "$hmac_key_secret"; do
-  openssl rand -base64 32 | tr -d '\n' > "$temp_dir/$secret_name"
-done
-
 # Generate everything before the first write. Azure updates are sequential, not atomic;
 # an upload failure leaves earlier versions in place and stops the remaining uploads.
 for secret_name in \
-  "$admin_token_secret" \
-  "$hmac_key_secret" \
   "$gpg_private_key_secret" \
   "$gpg_public_key_secret" \
   "$gpg_fingerprint_secret"; do

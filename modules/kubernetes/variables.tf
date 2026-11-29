@@ -43,8 +43,6 @@ variable "azure_imds_endpoint" {
 
 variable "key_vault_secret_names" {
   type = object({
-    platform_services_admin_token   = string
-    platform_services_hmac_key      = string
     token_broker_gh_app_private_key = string
     agent_gpg_private_key           = string
     vercel_ai_gateway_api_key       = string
@@ -59,16 +57,6 @@ variable "key_vault_name" {
 variable "key_vault_tenant_id" {
   type        = string
   description = "Tenant owning the vault, from the shared module."
-}
-
-variable "platform_services_secret_provider_class_name" {
-  type        = string
-  description = "SecretProviderClass name referenced by the platform-services Deployment in the platform namespace."
-}
-
-variable "foreman_secret_provider_class_name" {
-  type        = string
-  description = "SecretProviderClass name referenced by the trusted foreman workflow volume in the agents namespace."
 }
 
 variable "agent_secret_provider_class_names" {

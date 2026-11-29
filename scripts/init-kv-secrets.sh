@@ -3,8 +3,6 @@ set -eu
 
 # Bootstrap configuration: edit names here; replace real values in Azure Portal.
 secret_names=(
-  platform-services-admin-token    # random value now
-  platform-services-hmac-key       # random value now
   token-broker-gh-app-private-key  # placeholder, tagged
   agent-gpg-private-key            # placeholder, tagged → GPG script
   agent-gpg-public-key             # placeholder, tagged → GPG script

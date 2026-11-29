@@ -85,16 +85,10 @@ platform_stop = {
 
 # Names only: Terraform never reads the existing values.
 key_vault_secret_names = {
-  platform_services_admin_token   = "platform-services-admin-token"
-  platform_services_hmac_key      = "platform-services-hmac-key"
   token_broker_gh_app_private_key = "token-broker-gh-app-private-key"
   agent_gpg_private_key           = "agent-gpg-private-key"
   vercel_ai_gateway_api_key       = "vercel-ai-gateway-api-key"
 }
-
-platform_services_secret_provider_class_name = "platform-services-secrets"
-
-foreman_secret_provider_class_name = "foreman-admin-token"
 
 # #26 approves separate identities for these two agent roles only.
 agent_secret_provider_class_names = {

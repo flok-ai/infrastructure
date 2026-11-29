@@ -55,15 +55,13 @@ variable "workload_identities" {
   description = "Workload identity names, including the planner and coder secret-read identities (#26)."
 
   validation {
-    condition     = alltrue([for k in ["platform-services", "foreman", "gh-token-broker", "argo-workflow-controller", "argo-server", "coder", "planner"] : contains(var.workload_identities, k)])
-    error_message = "Must include platform-services, foreman, gh-token-broker, argo-workflow-controller, argo-server, coder and planner; persistent grants reference them."
+    condition     = alltrue([for k in ["platform-services", "gh-token-broker", "argo-workflow-controller", "argo-server", "coder", "planner"] : contains(var.workload_identities, k)])
+    error_message = "Must include platform-services, gh-token-broker, argo-workflow-controller, argo-server, coder and planner; persistent grants reference them."
   }
 }
 
 variable "key_vault_secret_names" {
   type = object({
-    platform_services_admin_token   = string
-    platform_services_hmac_key      = string
     token_broker_gh_app_private_key = string
     agent_gpg_private_key           = string
     vercel_ai_gateway_api_key       = string

@@ -100,23 +100,6 @@ resource "azurerm_role_assignment" "token_broker_on_kv" {
   principal_id         = azurerm_user_assigned_identity.workloads["gh-token-broker"].principal_id
 }
 
-# The trusted workflow bootstrap gets only the admin token, not the HMAC signing key.
-resource "azurerm_role_assignment" "foreman_on_admin_token" {
-  role_definition_name = "Key Vault Secrets User"
-  scope                = "${var.key_vault_id}/secrets/${var.key_vault_secret_names.platform_services_admin_token}"
-  principal_id         = azurerm_user_assigned_identity.workloads["foreman"].principal_id
-}
-
-resource "azurerm_role_assignment" "platform_services_on_kv" {
-  for_each = {
-    admin_token = var.key_vault_secret_names.platform_services_admin_token
-    hmac_key    = var.key_vault_secret_names.platform_services_hmac_key
-  }
-  role_definition_name = "Key Vault Secrets User"
-  scope                = "${var.key_vault_id}/secrets/${each.value}"
-  principal_id         = azurerm_user_assigned_identity.workloads["platform-services"].principal_id
-}
-
 # #26 retains the existing coder-only signing-key grant.
 resource "azurerm_role_assignment" "coder_on_gpg_key" {
   role_definition_name = "Key Vault Secrets User"

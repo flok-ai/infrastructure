@@ -10,13 +10,10 @@ Key Vault values were populated under #21. Don't rerun initialization or reset f
 - Agent pods select `kubernetes.azure.com/agentpool: agents` and tolerate `workload=agents:NoSchedule`.
 - These settings don't isolate anything for security.
 
-## Trusted foreman step (#19)
+## Trusted foreman step (ADR-017)
 
-- `foreman-mi` reads only `platform-services-admin-token`. Names are in `key_vault_secret_names` in `defaults.auto.tfvars`.
-- The workflows repo must run the trusted step as `foreman` in `agents`, label its pod `azure.workload.identity/use: "true"`, and mount the read-only CSI volume using SecretProviderClass `foreman-admin-token` (root variable `foreman_secret_provider_class_name`) into the main container only. No admin-token Kubernetes Secret synchronization is configured.
-- The trusted main container needs its Kubernetes API ServiceAccount token to create the per-step Secrets; it is separate from the Azure federation token and the Argo executor token. If the template disables automount, it must explicitly project the API token for this container. Keep the executor's existing permissions separate.
-- Create each HMAC Secret with a same-namespace Workflow ownerReference using `{{workflow.name}}` and `{{workflow.uid}}`, and `blockOwnerDeletion: false`. No Workflow-read or finalizer permissions are needed. The Role grants only `secrets: create`; it permits any Secret name in `agents`, accepted because this step is trusted. The agent steps mount only their own HMAC Secret; tokens never go through Argo parameters.
-- `deny-imds` stays unchanged. CSI workload identity does not need workload-pod IMDS access. This policy permits other egress; adding a narrower allow policy would not restrict it because NetworkPolicies are additive.
+- Run the bootstrap step as `foreman` in `agents`. It uses a projected ServiceAccount token with audience `platform-services` to register the run.
+- The ServiceAccount has no Kubernetes Secret-create grant, Azure workload identity, or Key Vault access.
 
 ## Planner and coder secret mounts (#18, #26, #38)
 
@@ -52,20 +49,19 @@ spec:
 
 - Files appear under `/mnt/agent-secrets/<object-name>`. The agent entrypoint maps the gateway key to `AI_GATEWAY_API_KEY`; coder imports the private key into its private GPG home. Do not print values or pass them through Argo parameters. No Kubernetes Secret synchronization is configured.
 - No GitHub credential is mounted. The shared PAT was retired in [#38](https://github.com/flok-ai/infrastructure/issues/38); the workflow gets short-lived GitHub tokens from the broker.
-- CSI uses workload identity; the node CSI add-on identity gets no grant. Per-run HMAC tokens remain with foreman.
+- CSI uses workload identity; the node CSI add-on identity gets no grant.
 
 > [!IMPORTANT]
 > **ADR discrepancy:** [ADR-003](https://github.com/flok-ai/flok/blob/main/architecture/decisions/003-platform-services-vs-agent-pods.md) still describes the temporary shared PAT and lists the token broker as unbuilt. The live broker now issues short-lived GitHub tokens, and #38 retired the shared PAT.
 
-## Platform services (#29)
+## Platform services (ADR-017)
 
-- Run as ServiceAccount `platform-services` in `platform`.
-- SecretProviderClass `platform-services-secrets` uses `platform-services-mi`. Mount it read-only at `/mnt/secrets` to read `platform-services-admin-token` and `platform-services-hmac-key`. No Kubernetes Secret synchronization is configured.
-- The Deployment, workload-identity pod label and volume mount live in [platform-services](https://github.com/flok-ai/platform-services/issues/45).
+- Run as ServiceAccount `platform-services` in `platform`. Azure workload identity still provides access to Blob Storage and PostgreSQL.
+- The ServiceAccount can create [TokenReview](https://kubernetes.io/docs/reference/kubernetes-api/definitions/token-review-v1-authentication/) requests and get pods in `agents` to verify the caller. The Deployment lives in [platform-services](https://github.com/flok-ai/platform-services/issues/69).
 
 ## GitHub token broker
 
 - Runs as ServiceAccount `token-broker` in `github-broker`, annotated for `gh-token-broker-mi`.
 - SecretProviderClass `github-broker-secrets` (root variable `github_broker_secret_provider_class_name`) mounts the single file `token-broker-gh-app-private-key`. The broker Deployment must set the workload-identity pod label and mount this CSI volume read-only; no Kubernetes Secret synchronization is configured.
-- Its Kubernetes API token needs permission to create TokenReviews and get pods in `agents`; Terraform grants only those two permissions. The Deployment and Service remain in the broker repository.
+- Its Kubernetes API token needs permission to create [TokenReview](https://kubernetes.io/docs/reference/kubernetes-api/definitions/token-review-v1-authentication/) requests and get pods in `agents`; Terraform grants only those two permissions. The Deployment and Service remain in the broker repository.
 - Its repository's `production` GitHub environment uses the client ID from `github_workflows.github_broker.client_id` for OIDC image pushes. The federated subject is `repo:flok-ai@359029669/github-broker@1433193704:environment:production`; matching the emitted subject and a successful push remain unverified until the human-run workflow.
