@@ -127,6 +127,13 @@ resource "azurerm_role_assignment" "planner_on_agent_secrets" {
   principal_id         = azurerm_user_assigned_identity.workloads["planner"].principal_id
 }
 
+# Reviewer needs only the gateway key (#46).
+resource "azurerm_role_assignment" "reviewer_on_ai_gateway_key" {
+  role_definition_name = "Key Vault Secrets User"
+  scope                = "${var.key_vault_id}/secrets/${var.key_vault_secret_names.vercel_ai_gateway_api_key}"
+  principal_id         = azurerm_user_assigned_identity.workloads["reviewer"].principal_id
+}
+
 resource "azurerm_role_assignment" "github_broker_acr_push" {
   role_definition_name = "AcrPush"
   scope                = var.container_registry_id

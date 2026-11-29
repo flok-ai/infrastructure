@@ -51,7 +51,7 @@ Resource group names carry no random suffix. AKS creates its own node resources 
 | Entra app + service principal | `ai-sdlc-local-dev` | shared | Runs the artifact service from a laptop; credential created manually |
 | AKS cluster | `ai-sdlc-{suffix}-cluster` | cluster | Free tier; Entra ID + Azure RBAC, local accounts off; OIDC issuer and workload identity; Azure CNI Overlay with Cilium; Key Vault CSI add-on |
 | Data collection rule | `MSCI-northeurope-{cluster}` | cluster | Container Insights: `ContainerLogV2`, `KubeEvents`, `KubePodInventory` |
-| Managed identities | 12, see [Identity and access model](#identity-and-access-model-iam) | identities, platform_stop_mi | User-assigned, `prevent_destroy` |
+| Managed identities | 13, see [Identity and access model](#identity-and-access-model-iam) | identities, platform_stop_mi | User-assigned |
 | Role assignments | see [Identity and access model](#identity-and-access-model-iam) | shared, identities, cluster, platform_stop_mi | Scoped to the narrowest resource |
 
 ### Network access
@@ -89,7 +89,7 @@ POC sizing, not a production recommendation. All pools autoscale within these bo
 | `platform` | Platform-services app (workflow and artifact APIs) | ServiceAccount `platform-services`; caller authentication RBAC |
 | `argo` | Argo Workflows controller and server | ServiceAccounts `argo-workflow-controller`, `argo-server`; controller config Role |
 | `github-broker` | GitHub token broker | ServiceAccount `token-broker` |
-| `agents` | Agent workflow pods and the trusted `foreman` step | ServiceAccounts `planner`, `coder`, `reviewer`, `open-pr`, `foreman`, `argo-executor`; Roles for the Argo controller, executor and platform-services; SecretProviderClasses `coder-secrets`, `planner-secrets`; NetworkPolicy `deny-imds` |
+| `agents` | Agent workflow pods and the trusted `foreman` step | ServiceAccounts `planner`, `coder`, `reviewer`, `open-pr`, `foreman`, `argo-executor`; Roles for the Argo controller, executor and platform-services; SecretProviderClasses `coder-secrets`, `planner-secrets`, `reviewer-secrets`; NetworkPolicy `deny-imds` |
 | `kube-system` | — | ConfigMap `container-azm-ms-agentconfig` (container log filters) |
 
 Agent pods run LLM-driven code, so `agents` has two extra controls:
@@ -124,9 +124,9 @@ Each Azure-federated ServiceAccount is trusted by one managed identity through a
   └────────────────────────────────────────┘
   ┌─ agents  (untrusted: PSS baseline, IMDS blocked) ┐
   │  foreman      (trusted bootstrap step) │ ── no Azure identity
-  │  planner                               │ ══FIC══► planner-mi       ┐ #26 exception:
-  │  coder                                 │ ══FIC══► coder-mi         ┘ secret reads only
-  │  reviewer                              │ ── no identity
+  │  planner                               │ ══FIC══► planner-mi       ┐ Secret reads only
+  │  coder                                 │ ══FIC══► coder-mi         │ (#26, #46)
+  │  reviewer                              │ ══FIC══► reviewer-mi      ┘
   │  open-pr                               │ ── no identity
   │  argo-executor                         │ ── no identity (ADR-003)
   └──────────────────────────────────────────────────┘
@@ -147,7 +147,7 @@ KEY VAULT  ai-sdlc-{suffix}-kv                      ·· no workload grant at va
 │
 ├─ secret  token-broker-gh-app-private-key◄── Secrets User ── gh-token-broker-mi
 ├─ secret  agent-gpg-private-key          ◄── Secrets User ── coder-mi
-├─ secret  vercel-ai-gateway-api-key      ◄── Secrets User ── coder-mi, planner-mi
+├─ secret  vercel-ai-gateway-api-key      ◄── Secrets User ── coder-mi, planner-mi, reviewer-mi
 ├─ secret  agent-gpg-public-key           ·· none
 ├─ secret  agent-gpg-fingerprint          ·· none
 └─ secret  argo-executor-token            ·· none  (copied into a K8s Secret by hand)
@@ -182,14 +182,14 @@ One table per service. Rows are the narrowest scope a grant can land on; columns
 
 **Key Vault** — `Key Vault Secrets User`, one assignment per secret
 
-| Secret | `gh-token-broker` | `planner` | `coder` |
-|---|:---:|:---:|:---:|
-| `token-broker-gh-app-private-key` | Read | | |
-| `agent-gpg-private-key` | | | Read |
-| `vercel-ai-gateway-api-key` | | Read | Read |
-| `agent-gpg-public-key` | | | |
-| `agent-gpg-fingerprint` | | | |
-| `argo-executor-token` | | | |
+| Secret | `gh-token-broker` | `planner` | `coder` | `reviewer` |
+|---|:---:|:---:|:---:|:---:|
+| `token-broker-gh-app-private-key` | Read | | | |
+| `agent-gpg-private-key` | | | Read | |
+| `vercel-ai-gateway-api-key` | | Read | Read | Read |
+| `agent-gpg-public-key` | | | | |
+| `agent-gpg-fingerprint` | | | | |
+| `argo-executor-token` | | | | |
 
 **Blob Storage**
 
@@ -250,6 +250,7 @@ The network rules let every node reach these services. Only the identity grants 
 
 ## Unverified
 
+- For [#46](https://github.com/flok-ai/infrastructure/issues/46), verify the staged plans add only `reviewer-mi`, its federated credential, the gateway-key role assignment and `reviewer-secrets`. Expect an in-place client ID annotation on the existing `reviewer` ServiceAccount. After applying, verify that a reviewer test pod can read the mounted gateway-key file without printing its value.
 - For [#57](https://github.com/flok-ai/infrastructure/issues/57), review `make plan-identities` for exactly one added role assignment and zero changes or removals. After applying, manually dispatch the broker’s [release workflow](https://github.com/flok-ai/github-broker/actions/workflows/release.yaml) on `main` for a commit with a published `sha-<full-commit>` tag. Verify that the version and SHA tags have the same manifest digest and that CI still pushes images on merge to `main`.
 - Review the [ADR-017 cleanup plans](./docs/deployment.md#retire-hmac-credentials-after-adr-017-cutover) and verify a full workflow run after applying the cleanup.
 - After the platform stop schedule change reaches the default branch, verify that GitHub schedules a run for 20:17 in `Europe/Berlin`. Check actual start times in Actions for scheduling delays.

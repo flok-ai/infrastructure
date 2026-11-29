@@ -11,6 +11,9 @@ locals {
     planner = [
       var.key_vault_secret_names.vercel_ai_gateway_api_key,
     ]
+    reviewer = [
+      var.key_vault_secret_names.vercel_ai_gateway_api_key,
+    ]
   }
 }
 

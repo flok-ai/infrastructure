@@ -52,11 +52,11 @@ variable "argo_container_id" {
 
 variable "workload_identities" {
   type        = set(string)
-  description = "Workload identity names, including the planner and coder secret-read identities (#26)."
+  description = "Workload identity names, including the approved agent secret-read identities (#26, #46)."
 
   validation {
-    condition     = alltrue([for k in ["platform-services", "gh-token-broker", "argo-workflow-controller", "argo-server", "coder", "planner"] : contains(var.workload_identities, k)])
-    error_message = "Must include platform-services, gh-token-broker, argo-workflow-controller, argo-server, coder and planner; persistent grants reference them."
+    condition     = alltrue([for k in ["platform-services", "gh-token-broker", "argo-workflow-controller", "argo-server", "coder", "planner", "reviewer"] : contains(var.workload_identities, k)])
+    error_message = "Must include platform-services, gh-token-broker, argo-workflow-controller, argo-server, coder, planner and reviewer because grants reference them."
   }
 }
 
