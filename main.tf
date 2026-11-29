@@ -178,7 +178,7 @@ module "platform_stop_mi" {
 # =====================
 #  Workload Identities
 # =====================
-# Platform services and the approved agent secret-read exception (#26) stay separate.
+# Platform services and the approved agent secret-read exceptions (#26, #46) stay separate.
 # Each key becomes one managed identity with one federated credential per service account.
 # Service accounts are created by the kubernetes module; Helm charts reference them by name.
 # `namespace` also sets the federated credential subject (cluster module).

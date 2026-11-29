@@ -237,7 +237,7 @@ variable "key_vault_secret_names" {
 
 variable "agent_secret_provider_class_names" {
   type        = map(string)
-  description = "Agent role to CSI class name. Each role gets its own identity and same-named ServiceAccount; #26 approves planner and coder."
+  description = "Agent role to CSI class name. Each role gets its own identity and same-named ServiceAccount; #26 approves planner and coder, and #46 approves reviewer."
 
   validation {
     condition     = alltrue([for role in keys(var.agent_secret_provider_class_names) : contains(var.agent_roles, role)])

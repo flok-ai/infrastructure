@@ -90,10 +90,11 @@ key_vault_secret_names = {
   vercel_ai_gateway_api_key       = "vercel-ai-gateway-api-key"
 }
 
-# #26 approves separate identities for these two agent roles only.
+# #26 and #46 approve separate identities for these agent roles.
 agent_secret_provider_class_names = {
-  coder   = "coder-secrets"
-  planner = "planner-secrets"
+  coder    = "coder-secrets"
+  planner  = "planner-secrets"
+  reviewer = "reviewer-secrets"
 }
 
 github_broker_secret_provider_class_name = "github-broker-secrets"

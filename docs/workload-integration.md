@@ -15,15 +15,16 @@ Key Vault values were populated under #21. Don't rerun initialization or reset f
 - Run the bootstrap step as `foreman` in `agents`. It uses a projected ServiceAccount token with audience `platform-services` to register the run.
 - The ServiceAccount has no Kubernetes Secret-create grant, Azure workload identity, or Key Vault access.
 
-## Planner and coder secret mounts (#18, #26, #38)
+## Agent secret mounts (#18, #26, #38, #46)
 
 | ServiceAccount / identity | SecretProviderClass | Mounted file names |
 |---|---|---|
 | `coder` / `coder-mi` | `coder-secrets` | `agent-gpg-private-key`, `vercel-ai-gateway-api-key` |
 | `planner` / `planner-mi` | `planner-secrets` | `vercel-ai-gateway-api-key` |
+| `reviewer` / `reviewer-mi` | `reviewer-secrets` | `vercel-ai-gateway-api-key` |
 
-- Root `agent_secret_provider_class_names` selects the two roles and their class names; `key_vault_secret_names` supplies object/file names.
-- In the workflows repo, set `serviceAccountName` to the role and label the pod `azure.workload.identity/use: "true"`. Add a read-only CSI volume using the matching class and mount it in the main container only. The example uses coder; for planner use `planner` and `planner-secrets`.
+- Root `agent_secret_provider_class_names` selects the roles and their class names; `key_vault_secret_names` supplies object/file names.
+- In the workflows repo, set `serviceAccountName` to the role and label the pod `azure.workload.identity/use: "true"`. Add a read-only CSI volume using the matching class and mount it in the main container only. Use the ServiceAccount and class from the table for each role.
 
 ```yaml
 # Pod metadata:
@@ -52,7 +53,7 @@ spec:
 - CSI uses workload identity; the node CSI add-on identity gets no grant.
 
 > [!IMPORTANT]
-> **ADR discrepancy:** [ADR-003](https://github.com/flok-ai/flok/blob/main/architecture/decisions/003-platform-services-vs-agent-pods.md) still describes the temporary shared PAT and lists the token broker as unbuilt. The live broker now issues short-lived GitHub tokens, and #38 retired the shared PAT.
+> **ADR discrepancy:** [ADR-003](https://github.com/flok-ai/flok/blob/main/architecture/decisions/003-platform-services-vs-agent-pods.md) lists planner and coder as the initial release’s Key Vault readers. [#46](https://github.com/flok-ai/infrastructure/issues/46) extends the same secret-scoped pattern to reviewer. The reviewer workflow wiring is tracked in [workflows#20](https://github.com/flok-ai/workflows/issues/20).
 
 ## Platform services (ADR-017)
 

@@ -39,7 +39,7 @@ resource "kubernetes_service_account_v1" "platform" {
   }
 }
 
-# Agents - secret-read identities for planner and coder (#26)
+# Agents - approved secret-read identities (#26, #46)
 # --------------------------
 # ServiceAccount = role, pod = run (ADR-003).
 # No automounted API token. Broker auth uses a projected token with audience `token-broker`.

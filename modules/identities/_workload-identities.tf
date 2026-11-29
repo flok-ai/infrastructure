@@ -1,7 +1,7 @@
 # =====================
 #  Workload Identities
 # =====================
-# Platform services plus the approved planner/coder secret-read exception (#26).
+# Platform services plus the approved agent secret-read exceptions (#26, #46).
 
 resource "azurerm_user_assigned_identity" "workloads" {
   for_each            = var.workload_identities
