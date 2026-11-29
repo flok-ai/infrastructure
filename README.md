@@ -86,10 +86,10 @@ POC sizing, not a production recommendation. All pools autoscale within these bo
 
 | Namespace | Runs | Terraform creates |
 |---|---|---|
-| `platform` | Platform-services app (workflow and artifact APIs) | ServiceAccount `platform-services`; SecretProviderClass `platform-services-secrets` |
+| `platform` | Platform-services app (workflow and artifact APIs) | ServiceAccount `platform-services`; caller authentication RBAC |
 | `argo` | Argo Workflows controller and server | ServiceAccounts `argo-workflow-controller`, `argo-server`; controller config Role |
 | `github-broker` | GitHub token broker | ServiceAccount `token-broker` |
-| `agents` | Agent workflow pods and the trusted `foreman` step | ServiceAccounts `planner`, `coder`, `reviewer`, `open-pr`, `foreman`, `argo-executor`; Roles for the Argo controller, executor and foreman; SecretProviderClasses `coder-secrets`, `planner-secrets`, `foreman-admin-token`; NetworkPolicy `deny-imds` |
+| `agents` | Agent workflow pods and the trusted `foreman` step | ServiceAccounts `planner`, `coder`, `reviewer`, `open-pr`, `foreman`, `argo-executor`; Roles for the Argo controller, executor and platform-services; SecretProviderClasses `coder-secrets`, `planner-secrets`; NetworkPolicy `deny-imds` |
 | `kube-system` | — | ConfigMap `container-azm-ms-agentconfig` (container log filters) |
 
 Agent pods run LLM-driven code, so `agents` has two extra controls:
@@ -105,7 +105,7 @@ Workload identities only. The other identities are summarised [below](#other-ide
 
 ### Who can become which identity?
 
-Each Kubernetes ServiceAccount is trusted by exactly one managed identity through a federated identity credential (FIC). FIC subject = `system:serviceaccount:<ns>:<sa>`, issuer = the AKS OIDC issuer.
+Each Azure-federated ServiceAccount is trusted by one managed identity through a federated identity credential (FIC). FIC subject = `system:serviceaccount:<ns>:<sa>`, issuer = the AKS OIDC issuer.
 
 ```
   KUBERNETES (ai-sdlc-cluster-rg)                     ENTRA ID (ai-sdlc-identities-rg)
@@ -123,7 +123,7 @@ Each Kubernetes ServiceAccount is trusted by exactly one managed identity throug
   │  argo-server                           │ ══FIC══► argo-server-mi
   └────────────────────────────────────────┘
   ┌─ agents  (untrusted: PSS baseline, IMDS blocked) ┐
-  │  foreman      (trusted bootstrap step) │ ══FIC══► foreman-mi
+  │  foreman      (trusted bootstrap step) │ ── no Azure identity
   │  planner                               │ ══FIC══► planner-mi       ┐ #26 exception:
   │  coder                                 │ ══FIC══► coder-mi         ┘ secret reads only
   │  reviewer                              │ ── no identity
@@ -145,9 +145,6 @@ Legend   ◄── role ──   Azure RBAC role assignment (Terraform, modules/
 KEY VAULT  ai-sdlc-{suffix}-kv                      ·· no workload grant at vault scope
 │                                                     (only the deployer: Key Vault Administrator)
 │
-├─ secret  platform-services-admin-token  ◄── Secrets User ── platform-services-mi
-│                                         ◄── Secrets User ── foreman-mi
-├─ secret  platform-services-hmac-key     ◄── Secrets User ── platform-services-mi
 ├─ secret  token-broker-gh-app-private-key◄── Secrets User ── gh-token-broker-mi
 ├─ secret  agent-gpg-private-key          ◄── Secrets User ── coder-mi
 ├─ secret  vercel-ai-gateway-api-key      ◄── Secrets User ── coder-mi, planner-mi
@@ -185,16 +182,14 @@ One table per service. Rows are the narrowest scope a grant can land on; columns
 
 **Key Vault** — `Key Vault Secrets User`, one assignment per secret
 
-| Secret | `platform-services` | `foreman` | `gh-token-broker` | `planner` | `coder` |
-|---|:---:|:---:|:---:|:---:|:---:|
-| `platform-services-admin-token` | Read | Read | | | |
-| `platform-services-hmac-key` | Read | | | | |
-| `token-broker-gh-app-private-key` | | | Read | | |
-| `agent-gpg-private-key` | | | | | Read |
-| `vercel-ai-gateway-api-key` | | | | Read | Read |
-| `agent-gpg-public-key` | | | | | |
-| `agent-gpg-fingerprint` | | | | | |
-| `argo-executor-token` | | | | | |
+| Secret | `gh-token-broker` | `planner` | `coder` |
+|---|:---:|:---:|:---:|
+| `token-broker-gh-app-private-key` | Read | | |
+| `agent-gpg-private-key` | | | Read |
+| `vercel-ai-gateway-api-key` | | Read | Read |
+| `agent-gpg-public-key` | | | |
+| `agent-gpg-fingerprint` | | | |
+| `argo-executor-token` | | | |
 
 **Blob Storage**
 
@@ -255,7 +250,7 @@ The network rules let every node reach these services. Only the identity grants 
 
 ## Unverified
 
-- Before the [ADR-017 cutover](https://github.com/flok-ai/flok/issues/41), verify that the Kubernetes plan only adds the platform-services [TokenReview](https://kubernetes.io/docs/reference/kubernetes-api/definitions/token-review-v1-authentication/) and pod lookup roles and their bindings. Apply the grants before switching callers to ServiceAccount tokens. Verify a full workflow run after the cutover.
+- Review the [ADR-017 cleanup plans](./docs/deployment.md#retire-hmac-credentials-after-adr-017-cutover) and verify a full workflow run after applying the cleanup.
 - After the platform stop schedule change reaches the default branch, verify that GitHub schedules a run for 20:17 in `Europe/Berlin`. Check actual start times in Actions for scheduling delays.
 - Verify that applying the [temporary public access override](./docs/deployment.md#temporary-access-from-changing-ip-addresses) permits authorized Key Vault, Blob Storage, and PostgreSQL access from an unlisted IPv4 address. After applying the rollback, confirm that fresh connections from that address are blocked and existing allowlisted clients still work.
 - Before applying [#44](https://github.com/flok-ai/infrastructure/issues/44), list the deployed federated credentials for all four identities with `az identity federated-credential list`. Check the platform stop value in particular: the previous Terraform default used `ref:refs/heads/main`, but both workflow jobs use the `prod` environment.
