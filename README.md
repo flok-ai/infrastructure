@@ -219,12 +219,14 @@ One table per service. Rows are the narrowest scope a grant can land on; columns
 
 - ² `CONNECT, CREATE` on the database and `USAGE, CREATE` on schema `public`; the app owns the tables it creates. Applied 2026-11-10 ([#31](https://github.com/flok-ai/infrastructure/issues/31)).
 
-**Kubernetes API — broker ServiceAccount**
+**Kubernetes API — caller authentication**
 
 | ServiceAccount | Scope | Permission |
 |---|---|---|
-| `github-broker/token-broker` | Cluster | `authentication.k8s.io/tokenreviews: create` |
+| `github-broker/token-broker` | Cluster | [`authentication.k8s.io/tokenreviews: create`](https://kubernetes.io/docs/reference/kubernetes-api/definitions/token-review-v1-authentication/) |
 | `github-broker/token-broker` | `agents` namespace | `pods: get` |
+| `platform/platform-services` | Cluster | [`authentication.k8s.io/tokenreviews: create`](https://kubernetes.io/docs/reference/kubernetes-api/definitions/token-review-v1-authentication/) |
+| `platform/platform-services` | `agents` namespace | `pods: get` |
 
 The broker's `github-broker-secrets` SecretProviderClass mounts only `token-broker-gh-app-private-key`, using its existing secret-scoped Key Vault grant. No secret values or Kubernetes Secret synchronization are managed by Terraform.
 
@@ -253,6 +255,7 @@ The network rules let every node reach these services. Only the identity grants 
 
 ## Unverified
 
+- Before the [ADR-017 cutover](https://github.com/flok-ai/flok/issues/41), verify that the Kubernetes plan only adds the platform-services [TokenReview](https://kubernetes.io/docs/reference/kubernetes-api/definitions/token-review-v1-authentication/) and pod lookup roles and their bindings. Apply the grants before switching callers to ServiceAccount tokens. Verify a full workflow run after the cutover.
 - After the platform stop schedule change reaches the default branch, verify that GitHub schedules a run for 20:17 in `Europe/Berlin`. Check actual start times in Actions for scheduling delays.
 - Verify that applying the [temporary public access override](./docs/deployment.md#temporary-access-from-changing-ip-addresses) permits authorized Key Vault, Blob Storage, and PostgreSQL access from an unlisted IPv4 address. After applying the rollback, confirm that fresh connections from that address are blocked and existing allowlisted clients still work.
 - Before applying [#44](https://github.com/flok-ai/infrastructure/issues/44), list the deployed federated credentials for all four identities with `az identity federated-credential list`. Check the platform stop value in particular: the previous Terraform default used `ref:refs/heads/main`, but both workflow jobs use the `prod` environment.
