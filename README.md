@@ -89,7 +89,7 @@ POC sizing, not a production recommendation. All pools autoscale within these bo
 | `platform` | Platform-services app (workflow and artifact APIs) | ServiceAccount `platform-services`; caller authentication RBAC |
 | `argo` | Argo Workflows controller and server | ServiceAccounts `argo-workflow-controller`, `argo-server`; controller config Role |
 | `github-broker` | GitHub token broker | ServiceAccount `token-broker` |
-| `agents` | Agent workflow pods and the trusted `foreman` step | ServiceAccounts `planner`, `coder`, `reviewer`, `open-pr`, `foreman`, `argo-executor`; Roles for the Argo controller, executor and platform-services; SecretProviderClasses `coder-secrets`, `planner-secrets`, `reviewer-secrets`; NetworkPolicy `deny-imds` |
+| `agents` | Agent workflow pods and the trusted `foreman` and `run-reporter` steps | ServiceAccounts `planner`, `coder`, `reviewer`, `open-pr`, `foreman`, `run-reporter`, `argo-executor`; Roles for the Argo controller, executor and platform-services; SecretProviderClasses `coder-secrets`, `planner-secrets`, `reviewer-secrets`; NetworkPolicy `deny-imds` |
 | `kube-system` | — | ConfigMap `container-azm-ms-agentconfig` (container log filters) |
 
 Agent pods run LLM-driven code, so `agents` has two extra controls:
@@ -124,6 +124,7 @@ Each Azure-federated ServiceAccount is trusted by one managed identity through a
   └────────────────────────────────────────┘
   ┌─ agents  (untrusted: PSS baseline, IMDS blocked) ┐
   │  foreman      (trusted bootstrap step) │ ── no Azure identity
+  │  run-reporter (trusted exit handler)   │ ── no Azure identity
   │  planner                               │ ══FIC══► planner-mi       ┐ Secret reads only
   │  coder                                 │ ══FIC══► coder-mi         │ (#26, #46)
   │  reviewer                              │ ══FIC══► reviewer-mi      ┘
@@ -250,6 +251,7 @@ The network rules let every node reach these services. Only the identity grants 
 
 ## Unverified
 
+- For [#60](https://github.com/flok-ai/infrastructure/issues/60), verify that the Terraform plan adds only the `agents/run-reporter` ServiceAccount. After applying, run `kubectl -n agents get sa run-reporter -o yaml` and confirm that `automountServiceAccountToken: false` is set and the `azure.workload.identity/client-id` annotation is absent.
 - For [#46](https://github.com/flok-ai/infrastructure/issues/46), verify the staged plans add only `reviewer-mi`, its federated credential, the gateway-key role assignment and `reviewer-secrets`. Expect an in-place client ID annotation on the existing `reviewer` ServiceAccount. After applying, verify that a reviewer test pod can read the mounted gateway-key file without printing its value.
 - For [#57](https://github.com/flok-ai/infrastructure/issues/57), review `make plan-identities` for exactly one added role assignment and zero changes or removals. After applying, manually dispatch the broker’s [release workflow](https://github.com/flok-ai/github-broker/actions/workflows/release.yaml) on `main` for a commit with a published `sha-<full-commit>` tag. Verify that the version and SHA tags have the same manifest digest and that CI still pushes images on merge to `main`.
 - Review the [ADR-017 cleanup plans](./docs/deployment.md#retire-hmac-credentials-after-adr-017-cutover) and verify a full workflow run after applying the cleanup.
