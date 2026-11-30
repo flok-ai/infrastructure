@@ -132,7 +132,7 @@ Kept out of Terraform so secrets never land in state, or because no azurerm reso
 
   Enter `\c workflow` on its own line; if pasted together with the next SQL statement, psql reads that statement as connection arguments. The app runs its own startup migrations as `platform-services-mi`, so it owns its tables and the `drizzle` journal schema. Database `CREATE` permits schema creation; schema `CREATE` permits table creation. PostgreSQL 15+ does not grant regular roles `CREATE` on `public` by default ([schema privileges](https://www.postgresql.org/docs/17/ddl-schemas.html#DDL-SCHEMAS-PRIV)).
 
-  Argo roles for `argo-workflow-controller-mi` and `argo-server-mi` in the `argo` database are tracked in [#33](https://github.com/flok-ai/infrastructure/issues/33).
+  Argo has no database roles: no workflow archive or node-status offload is configured, and run data goes to platform-services ([#33](https://github.com/flok-ai/infrastructure/issues/33), closed).
 
 - **Local-dev service principal credential.** `{name}-local-dev` has no secret in Terraform. Run `make local-dev-credential` (`az ad app credential reset --append --years 1`), copy the secret from the terminal into a password manager or git-ignored file, and keep it out of the repo.
 
