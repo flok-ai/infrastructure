@@ -39,6 +39,20 @@ resource "kubernetes_service_account_v1" "platform" {
   }
 }
 
+# run-reporter: identity of Argo's onExit hook (the exit handler that runs
+# after every Workflow, including failed and timed-out ones). Trusted step
+# like foreman, written by the human developer, not an agent.
+# Platform-services allows it only to report a run's final status, once
+# (POST /api/runs/report). No Azure identity, no Kubernetes API access.
+resource "kubernetes_service_account_v1" "run_reporter" {
+  metadata {
+    name      = "run-reporter"
+    namespace = kubernetes_namespace_v1.ns[var.agents_namespace].metadata[0].name
+  }
+
+  automount_service_account_token = false
+}
+
 # Agents - approved secret-read identities (#26, #46)
 # --------------------------
 # ServiceAccount = role, pod = run (ADR-003).
