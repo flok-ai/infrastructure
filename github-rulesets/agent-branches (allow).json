@@ -1,9 +1,6 @@
 {
-  "id": 25616445,
   "name": "agent-branches (allow)",
   "target": "branch",
-  "source_type": "Repository",
-  "source": "flok-ai/REPO_NAME_HERE",
   "enforcement": "active",
   "conditions": {
     "ref_name": {
