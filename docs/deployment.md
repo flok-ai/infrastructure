@@ -136,12 +136,14 @@ Kept out of Terraform so secrets never land in state, or because no azurerm reso
 
 - **Local-dev service principal credential.** `{name}-local-dev` has no secret in Terraform. Run `make local-dev-credential` (`az ad app credential reset --append --years 1`), copy the secret from the terminal into a password manager or git-ignored file, and keep it out of the repo.
 
+- **Viewer OAuth app (run viewer).** Create a GitHub OAuth app under the `flok-ai` org. Set homepage URL `http://localhost:4000` and callback URL `http://localhost:4000/api/auth/github` (port-forward instructions live in platform-services#58). After initializing Key Vault secrets, populate `viewer-github-oauth-client-id`, `viewer-github-oauth-client-secret` and `viewer-session-password` (at least 32 characters for `nuxt-auth-utils`) with the app credentials and a random session password.
+
 - **Key Vault secrets.** After the shared module apply, run `make init-kv-secrets` with your Azure CLI login and an allowed admin IP. It reads the vault name from the saved `summary.shared.key_vault.name` output; if that output is not saved yet, use `KEY_VAULT_NAME=<vault-name> make init-kv-secrets`.
   - Secret names and the bootstrap value are editable at the top of [`scripts/init-kv-secrets.sh`](../scripts/init-kv-secrets.sh).
-  - Creates `token-broker-gh-app-private-key`, `agent-gpg-private-key`, `agent-gpg-public-key`, `agent-gpg-fingerprint`, `vercel-ai-gateway-api-key` and `argo-executor-token` with the literal placeholder `INIT-ONLY-CHANGE-ME`.
+  - Creates `token-broker-gh-app-private-key`, `agent-gpg-private-key`, `agent-gpg-public-key`, `agent-gpg-fingerprint`, `vercel-ai-gateway-api-key`, `viewer-github-oauth-client-id`, `viewer-github-oauth-client-secret`, `viewer-session-password` and `argo-executor-token` with the literal placeholder `INIT-ONLY-CHANGE-ME`.
   - To populate the GPG values, set `AGENT_GPG_USER_NAME` and `AGENT_GPG_USER_EMAIL` in git-ignored `scripts/.env`, then run `make reset-sdlc-secrets` from the repository root. Requires `gpg` and `gpgconf` as well as Azure CLI.
   - Reset creates an Ed25519 signing key valid for one year, without a passphrase for unattended use. It creates new versions even when real values already exist. Updates are sequential: a failure can leave a partial reset.
-  - Populate `token-broker-gh-app-private-key`, `vercel-ai-gateway-api-key` and `argo-executor-token` by hand in the Azure Portal; reset leaves these untouched.
+  - Populate `token-broker-gh-app-private-key`, `vercel-ai-gateway-api-key`, `viewer-github-oauth-client-id`, `viewer-github-oauth-client-secret`, `viewer-session-password` and `argo-executor-token` by hand in the Azure Portal; reset leaves these untouched.
   - Initialization skips existing secrets. Run one initialization command at a time, before replacing values: the list/create sequence is not atomic.
   - Values are never managed or read by Terraform, so they do not enter Terraform state.
 

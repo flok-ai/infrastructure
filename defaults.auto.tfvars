@@ -85,9 +85,12 @@ platform_stop = {
 
 # Names only: Terraform never reads the existing values.
 key_vault_secret_names = {
-  token_broker_gh_app_private_key = "token-broker-gh-app-private-key"
-  agent_gpg_private_key           = "agent-gpg-private-key"
-  vercel_ai_gateway_api_key       = "vercel-ai-gateway-api-key"
+  token_broker_gh_app_private_key   = "token-broker-gh-app-private-key"
+  agent_gpg_private_key             = "agent-gpg-private-key"
+  vercel_ai_gateway_api_key         = "vercel-ai-gateway-api-key"
+  viewer_github_oauth_client_id     = "viewer-github-oauth-client-id"
+  viewer_github_oauth_client_secret = "viewer-github-oauth-client-secret"
+  viewer_session_password           = "viewer-session-password"
 }
 
 # #26 and #46 approve separate identities for these agent roles.
@@ -96,5 +99,7 @@ agent_secret_provider_class_names = {
   planner  = "planner-secrets"
   reviewer = "reviewer-secrets"
 }
+
+platform_services_secret_provider_class_name = "platform-services-secrets"
 
 github_broker_secret_provider_class_name = "github-broker-secrets"

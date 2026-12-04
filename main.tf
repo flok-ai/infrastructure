@@ -144,7 +144,8 @@ module "kubernetes" {
   workload_client_ids = { for k, mi in module.identities.workloads : k => mi.client_id }
   agent_roles         = var.agent_roles
 
-  agent_secret_provider_class_names = var.agent_secret_provider_class_names
+  agent_secret_provider_class_names            = var.agent_secret_provider_class_names
+  platform_services_secret_provider_class_name = var.platform_services_secret_provider_class_name
 
   platform_namespace      = var.platform_namespace
   argo_namespace          = var.argo_namespace

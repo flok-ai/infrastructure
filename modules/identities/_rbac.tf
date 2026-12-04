@@ -100,6 +100,25 @@ resource "azurerm_role_assignment" "token_broker_on_kv" {
   principal_id         = azurerm_user_assigned_identity.workloads["gh-token-broker"].principal_id
 }
 
+# Platform services - viewer OAuth secrets.
+resource "azurerm_role_assignment" "platform_services_on_viewer_oauth_client_id" {
+  role_definition_name = "Key Vault Secrets User"
+  scope                = "${var.key_vault_id}/secrets/${var.key_vault_secret_names.viewer_github_oauth_client_id}"
+  principal_id         = azurerm_user_assigned_identity.workloads["platform-services"].principal_id
+}
+
+resource "azurerm_role_assignment" "platform_services_on_viewer_oauth_client_secret" {
+  role_definition_name = "Key Vault Secrets User"
+  scope                = "${var.key_vault_id}/secrets/${var.key_vault_secret_names.viewer_github_oauth_client_secret}"
+  principal_id         = azurerm_user_assigned_identity.workloads["platform-services"].principal_id
+}
+
+resource "azurerm_role_assignment" "platform_services_on_viewer_session_password" {
+  role_definition_name = "Key Vault Secrets User"
+  scope                = "${var.key_vault_id}/secrets/${var.key_vault_secret_names.viewer_session_password}"
+  principal_id         = azurerm_user_assigned_identity.workloads["platform-services"].principal_id
+}
+
 # #26 retains the existing coder-only signing-key grant.
 resource "azurerm_role_assignment" "coder_on_gpg_key" {
   role_definition_name = "Key Vault Secrets User"

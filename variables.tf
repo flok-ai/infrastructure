@@ -224,9 +224,12 @@ variable "platform_stop" {
 
 variable "key_vault_secret_names" {
   type = object({
-    token_broker_gh_app_private_key = string
-    agent_gpg_private_key           = string
-    vercel_ai_gateway_api_key       = string
+    token_broker_gh_app_private_key   = string
+    agent_gpg_private_key             = string
+    vercel_ai_gateway_api_key         = string
+    viewer_github_oauth_client_id     = string
+    viewer_github_oauth_client_secret = string
+    viewer_session_password           = string
   })
   description = "Existing Key Vault secret names for secret-scoped grants and CSI mounts. Values are populated outside Terraform."
 }
@@ -243,6 +246,15 @@ variable "agent_secret_provider_class_names" {
     condition     = alltrue([for role in keys(var.agent_secret_provider_class_names) : contains(var.agent_roles, role)])
     error_message = "CSI roles must exist in agent_roles."
   }
+}
+
+# ==============================
+# Platform Services Secret Mounts
+# ==============================
+
+variable "platform_services_secret_provider_class_name" {
+  type        = string
+  description = "SecretProviderClass name referenced by the platform-services Deployment in the platform namespace."
 }
 
 variable "github_broker_secret_provider_class_name" {
