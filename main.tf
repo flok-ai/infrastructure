@@ -152,10 +152,11 @@ module "kubernetes" {
   agents_namespace        = var.agents_namespace
   azure_imds_endpoint     = var.azure_imds_endpoint
 
-  github_broker_secret_provider_class_name = var.github_broker_secret_provider_class_name
-  key_vault_name                           = module.shared.key_vault.name
-  key_vault_tenant_id                      = module.shared.key_vault.tenant_id
-  key_vault_secret_names                   = var.key_vault_secret_names
+  github_broker_secret_provider_class_name     = var.github_broker_secret_provider_class_name
+  platform_services_secret_provider_class_name = var.platform_services_secret_provider_class_name
+  key_vault_name                               = module.shared.key_vault.name
+  key_vault_tenant_id                          = module.shared.key_vault.tenant_id
+  key_vault_secret_names                       = var.key_vault_secret_names
 
   # Provider config depends on the cluster, which is not a dependency Terraform sees.
   depends_on = [module.cluster]
