@@ -2,7 +2,7 @@
 #  Blob Storage
 # ==============
 # Two accounts, same settings, separate access:
-#   artifacts - backs the artifact service (ADR-005). Agents never touch it directly.
+#   artifacts - backs the artifact service (ADR-005). In-cluster agents use the service.
 #   argo      - Argo Workflows artifact repository
 
 locals {
@@ -73,8 +73,8 @@ resource "azurerm_role_assignment" "storage_admin" {
 # ======================
 # For running the artifact service on a laptop against real storage. No client secret or
 # certificate here: credentials would land in state. Create one manually (see docs/deployment.md).
-# Only the container is writable; the delegator role at account scope is what lets the
-# service sign user delegation SAS URLs, and it grants no blob access by itself.
+# Scope blob access to the containers used from the laptop. The account-level
+# delegator role lets the service sign user delegation SAS URLs.
 
 resource "azuread_application" "local_dev" {
   display_name = "${var.name}-local-dev"
@@ -100,6 +100,13 @@ resource "azurerm_storage_container" "local_dev" {
 resource "azurerm_role_assignment" "local_dev_blob_contributor" {
   role_definition_name = "Storage Blob Data Contributor"
   scope                = azurerm_storage_container.local_dev.id
+  principal_id         = azuread_service_principal.local_dev.object_id
+  principal_type       = "ServicePrincipal"
+}
+
+resource "azurerm_role_assignment" "local_dev_blob_contributor_on_artifacts" {
+  role_definition_name = "Storage Blob Data Contributor"
+  scope                = azurerm_storage_container.containers["artifacts"].id
   principal_id         = azuread_service_principal.local_dev.object_id
   principal_type       = "ServicePrincipal"
 }

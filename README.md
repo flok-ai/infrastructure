@@ -157,11 +157,11 @@ KEY VAULT  ai-sdlc-{suffix}-kv                      ·· no workload grant at va
 └─ secret  argo-executor-token            ·· none  (copied into a K8s Secret by hand)
 
 
-STORAGE ACCOUNT  aisdlc{suffix}artifacts            ◄── Blob Delegator ── platform-services-mi
+STORAGE ACCOUNT  aisdlc{suffix}artifacts            ◄── Blob Delegator ── platform-services-mi, ai-sdlc-local-dev
 │                                                     (signs user-delegation SAS; no blob
 │                                                      access on its own)
-├─ container  artifacts                   ◄── Blob Data Contributor ── platform-services-mi
-└─ container  local-dev                   (local dev service principal only, not a workload)
+├─ container  artifacts                   ◄── Blob Data Contributor ── platform-services-mi, ai-sdlc-local-dev
+└─ container  local-dev                   ◄── Blob Data Contributor ── ai-sdlc-local-dev
 
 
 STORAGE ACCOUNT  aisdlc{suffix}argo                 ·· no workload grant at account scope
@@ -200,17 +200,16 @@ One table per service. Rows are the narrowest scope a grant can land on; columns
 
 **Blob Storage**
 
-| Scope | `platform-services` | `argo-workflow-controller` | `argo-server` |
-|---|:---:|:---:|:---:|
-| `aisdlc{suffix}artifacts` account | Delegator¹ | | |
-| └ `artifacts` container | Read/write | | |
-| └ `local-dev` container | | | |
-| `aisdlc{suffix}argo` account | | | |
-| └ `argo` container | | Read/write | Read |
+| Scope | `platform-services` | `ai-sdlc-local-dev` | `argo-workflow-controller` | `argo-server` |
+|---|:---:|:---:|:---:|:---:|
+| `aisdlc{suffix}artifacts` account | Delegator¹ | Delegator¹ | | |
+| └ `artifacts` container | Read/write | Read/write | | |
+| └ `local-dev` container | | Read/write | | |
+| `aisdlc{suffix}argo` account | | | | |
+| └ `argo` container | | | Read/write | Read |
 
 - Read/write = `Storage Blob Data Contributor`; Read = `Storage Blob Data Reader`.
 - ¹ `Storage Blob Delegator`: signs user-delegation SAS URLs. Grants no blob access by itself; a SAS can't exceed the container-scoped grant.
-- `local-dev` is used only by the local-dev service principal, not a workload identity.
 
 **PostgreSQL** — database roles granted with SQL, not Azure RBAC
 
@@ -257,6 +256,7 @@ The network rules let every node reach these services. Only the identity grants 
 
 ## Unverified
 
+- For the local-dev artifact grant, verify that `make plan-shared` adds the container-scoped role assignment. After applying, use `ai-sdlc-local-dev` from an allowed IP to upload, read, and delete a test blob in the `artifacts` container.
 - For [#47](https://github.com/flok-ai/infrastructure/issues/47), run `make init-kv-secrets` before planning: the role assignments are scoped to the three `viewer-*` secrets, which must exist. Verify that the plan then adds only the three `platform-services-mi` role assignments and the `platform-services-secrets` SecretProviderClass. The placeholder secrets come from the script and do not appear in the plan. After populating the secrets and applying, verify that a platform-services pod mounting the class sees three files, without printing their values.
 - For [#60](https://github.com/flok-ai/infrastructure/issues/60), verify that the Terraform plan adds only the `agents/run-reporter` ServiceAccount. After applying, run `kubectl -n agents get sa run-reporter -o yaml` and confirm that `automountServiceAccountToken: false` is set and the `azure.workload.identity/client-id` annotation is absent.
 - For [#46](https://github.com/flok-ai/infrastructure/issues/46), verify the staged plans add only `reviewer-mi`, its federated credential, the gateway-key role assignment and `reviewer-secrets`. Expect an in-place client ID annotation on the existing `reviewer` ServiceAccount. After applying, verify that a reviewer test pod can read the mounted gateway-key file without printing its value.
