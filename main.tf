@@ -202,8 +202,6 @@ locals {
       namespace        = var.github_broker_namespace
       service_accounts = ["token-broker"]
     }
-    # Argo controller and server. No workflow archive is configured, so neither
-    # has a Postgres role (#33).
     argo-workflow-controller = {
       namespace        = var.argo_namespace
       service_accounts = ["argo-workflow-controller"]

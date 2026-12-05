@@ -10,7 +10,7 @@ output "postgres" {
     name      = azurerm_postgresql_flexible_server.postgres.name
     id        = azurerm_postgresql_flexible_server.postgres.id
     fqdn      = azurerm_postgresql_flexible_server.postgres.fqdn
-    databases = [for db in azurerm_postgresql_flexible_server_database.dbs : db.name]
+    databases = [for db in azurerm_postgresql_flexible_server_database.databases : db.name]
   }
 }
 

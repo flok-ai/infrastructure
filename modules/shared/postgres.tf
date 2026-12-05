@@ -1,7 +1,7 @@
 # ============
 #  PostgreSQL
 # ============
-# One server, separate databases for workflow service and Argo (ADR-005).
+# The shared server keeps workflow data across cluster rebuilds.
 # Entra ID auth only - no stored password.
 #
 # Network: Flexible Server supports VNet integration or public access, not service endpoints.
@@ -49,7 +49,13 @@ resource "azurerm_postgresql_flexible_server_active_directory_administrator" "ad
   principal_type      = "User"
 }
 
-resource "azurerm_postgresql_flexible_server_database" "dbs" {
+# Keep workflow under destroy protection while the retired database is removed from the old resource.
+moved {
+  from = azurerm_postgresql_flexible_server_database.dbs["workflow"]
+  to   = azurerm_postgresql_flexible_server_database.databases["workflow"]
+}
+
+resource "azurerm_postgresql_flexible_server_database" "databases" {
   for_each  = toset(var.postgres_databases)
   name      = each.value
   server_id = azurerm_postgresql_flexible_server.postgres.id

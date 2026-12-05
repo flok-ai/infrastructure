@@ -42,7 +42,7 @@ Resource group names carry no random suffix. AKS creates its own node resources 
 | Subnet | `AzureFirewallSubnet` | networking | `10.0.8.0/26`, reserved; no firewall deployed |
 | Public IP | `ai-sdlc-egress-ip` | networking | Cluster outbound (load balancer) |
 | Public IP | `ai-sdlc-ingress-ip` | networking | Reserved, unused |
-| PostgreSQL Flexible Server | `ai-sdlc-{suffix}-psql` | shared | v17, Burstable B1ms, North Europe, Entra-only auth; databases `workflow`, `argo` |
+| PostgreSQL Flexible Server | `ai-sdlc-{suffix}-psql` | shared | v17, Burstable B1ms, North Europe, Entra-only auth; database `workflow` |
 | Storage account | `aisdlc{suffix}artifacts` | shared | Containers `artifacts`, `local-dev`; shared keys off |
 | Storage account | `aisdlc{suffix}argo` | shared | Container `argo` (Argo artifact repository); shared keys off |
 | Key Vault | `ai-sdlc-{suffix}-kv` | shared | RBAC mode; secret values added manually, never in Terraform |
@@ -173,11 +173,8 @@ STORAGE ACCOUNT  aisdlc{suffix}argo                 ·· no workload grant at ac
 POSTGRESQL  ai-sdlc-{suffix}-psql                   Entra-only auth; Entra admin = deployer
 │                                                     (Azure RBAC grants no data access here)
 │
-├─ database  workflow                     ◄┄┄ SQL ┄┄┄ platform-services-mi
-│     DB: CONNECT, CREATE   schema public: USAGE, CREATE   (applied 2026-11-10, #31)
-│
-└─ database  argo                         ◄┄┄ SQL ┄┄┄ argo-workflow-controller-mi   (not yet granted, #33)
-                                          ◄┄┄ SQL ┄┄┄ argo-server-mi               (not yet granted, #33)
+└─ database  workflow                     ◄┄┄ SQL ┄┄┄ platform-services-mi
+      DB: CONNECT, CREATE   schema public: USAGE, CREATE   (applied 2026-11-10, #31)
 ```
 
 ### Access matrix
@@ -213,10 +210,9 @@ One table per service. Rows are the narrowest scope a grant can land on; columns
 
 **PostgreSQL** — database roles granted with SQL, not Azure RBAC
 
-| Database | `platform-services` | `argo-workflow-controller` | `argo-server` |
-|---|:---:|:---:|:---:|
-| `workflow` | Read/write² | | |
-| `argo` | | Not yet granted ([#33](https://github.com/flok-ai/infrastructure/issues/33)) | Not yet granted ([#33](https://github.com/flok-ai/infrastructure/issues/33)) |
+| Database | `platform-services` |
+|---|:---:|
+| `workflow` | Read/write² |
 
 - ² `CONNECT, CREATE` on the database and `USAGE, CREATE` on schema `public`; the app owns the tables it creates. Applied 2026-11-10 ([#31](https://github.com/flok-ai/infrastructure/issues/31)).
 
@@ -256,6 +252,7 @@ The network rules let every node reach these services. Only the identity grants 
 
 ## Unverified
 
+- For [#63](https://github.com/flok-ai/infrastructure/issues/63), start PostgreSQL and run `make plan-shared`. Confirm that `workflow` has only a Terraform address move and the plan shows 0 to add, 0 to change, and 1 to destroy at `module.shared.azurerm_postgresql_flexible_server_database.dbs["argo"]`. After applying, use `\l` in psql to confirm only the retired database was removed and verify that platform-services still connects to `workflow`.
 - For the local-dev artifact grant, verify that `make plan-shared` adds the container-scoped role assignment. After applying, use `ai-sdlc-local-dev` from an allowed IP to upload, read, and delete a test blob in the `artifacts` container.
 - For [#47](https://github.com/flok-ai/infrastructure/issues/47), run `make init-kv-secrets` before planning: the role assignments are scoped to the three `viewer-*` secrets, which must exist. Verify that the plan then adds only the three `platform-services-mi` role assignments and the `platform-services-secrets` SecretProviderClass. The placeholder secrets come from the script and do not appear in the plan. After populating the secrets and applying, verify that a platform-services pod mounting the class sees three files, without printing their values.
 - For [#60](https://github.com/flok-ai/infrastructure/issues/60), verify that the Terraform plan adds only the `agents/run-reporter` ServiceAccount. After applying, run `kubectl -n agents get sa run-reporter -o yaml` and confirm that `automountServiceAccountToken: false` is set and the `azure.workload.identity/client-id` annotation is absent.
@@ -269,8 +266,6 @@ The network rules let every node reach these services. Only the identity grants 
 - After applying, rerun the three ACR publish workflows and manually dispatch the platform stop workflow to verify sign-in and execution.
 
 Completed checks are in the [verification log](./docs/verification-log.md).
-
-Not built yet: Argo database roles and authentication ([#33](https://github.com/flok-ai/infrastructure/issues/33)).
 
 ## License
 
