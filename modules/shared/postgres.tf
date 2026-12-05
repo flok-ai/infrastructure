@@ -49,12 +49,6 @@ resource "azurerm_postgresql_flexible_server_active_directory_administrator" "ad
   principal_type      = "User"
 }
 
-# Keep workflow under destroy protection while the retired database is removed from the old resource.
-moved {
-  from = azurerm_postgresql_flexible_server_database.dbs["workflow"]
-  to   = azurerm_postgresql_flexible_server_database.databases["workflow"]
-}
-
 resource "azurerm_postgresql_flexible_server_database" "databases" {
   for_each  = toset(var.postgres_databases)
   name      = each.value

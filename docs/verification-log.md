@@ -12,6 +12,8 @@ Provisioning of all infrastructure modules was confirmed on 2026-10-22: networki
 - [x] Platform/database start and stop using configured resource names.
 - [x] `platform_stop_mi` module: identities-group lookup, identity/federation creation, built-in role assignments and first manual stop workflow.
 
+- [x] [#63](https://github.com/flok-ai/infrastructure/issues/63): the human developer applied the Argo database removal and confirmed in Azure Portal that `workflow` still exists.
+
 ## Credentials and secrets
 
 - [x] `local-dev` service principal: Entra app registration created by the applying identity, credential created with `make local-dev-credential`, and user delegation SAS URLs generated with it against the `artifacts` account.
