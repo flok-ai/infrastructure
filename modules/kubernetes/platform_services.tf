@@ -58,3 +58,46 @@ resource "kubernetes_role_binding_v1" "platform_services" {
     namespace = kubernetes_namespace_v1.ns[var.platform_namespace].metadata[0].name
   }
 }
+
+# ==============================
+# Platform Services Secret Mount
+# ==============================
+# CSI reads the value at pod mount time; Terraform manages references only.
+resource "kubernetes_manifest" "platform_services_secrets" {
+  manifest = {
+    apiVersion = "secrets-store.csi.x-k8s.io/v1"
+    kind       = "SecretProviderClass"
+    metadata = {
+      name      = var.platform_services_secret_provider_class_name
+      namespace = kubernetes_namespace_v1.ns[var.platform_namespace].metadata[0].name
+    }
+    spec = {
+      provider = "azure"
+      parameters = {
+        usePodIdentity = "false"
+        clientID       = var.workload_client_ids["platform-services"]
+        keyvaultName   = var.key_vault_name
+        tenantId       = var.key_vault_tenant_id
+        objects = yamlencode({
+          array = [
+            yamlencode({
+              objectName    = var.key_vault_secret_names.viewer_github_oauth_client_id
+              objectType    = "secret"
+              objectVersion = ""
+            }),
+            yamlencode({
+              objectName    = var.key_vault_secret_names.viewer_github_oauth_client_secret
+              objectType    = "secret"
+              objectVersion = ""
+            }),
+            yamlencode({
+              objectName    = var.key_vault_secret_names.viewer_session_password
+              objectType    = "secret"
+              objectVersion = ""
+            }),
+          ]
+        })
+      }
+    }
+  }
+}

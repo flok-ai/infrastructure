@@ -86,7 +86,7 @@ POC sizing, not a production recommendation. All pools autoscale within these bo
 
 | Namespace | Runs | Terraform creates |
 |---|---|---|
-| `platform` | Platform-services app (workflow and artifact APIs) | ServiceAccount `platform-services`; caller authentication RBAC |
+| `platform` | Platform-services app (workflow and artifact APIs) | ServiceAccount `platform-services`; caller authentication RBAC; SecretProviderClass `platform-services-secrets` |
 | `argo` | Argo Workflows controller and server | ServiceAccounts `argo-workflow-controller`, `argo-server`; controller config Role |
 | `github-broker` | GitHub token broker | ServiceAccount `token-broker` |
 | `agents` | Agent workflow pods and the trusted `foreman` and `run-reporter` steps | ServiceAccounts `planner`, `coder`, `reviewer`, `open-pr`, `foreman`, `run-reporter`, `argo-executor`; Roles for the Argo controller, executor and platform-services; SecretProviderClasses `coder-secrets`, `planner-secrets`, `reviewer-secrets`; NetworkPolicy `deny-imds` |
@@ -148,10 +148,13 @@ KEY VAULT  ai-sdlc-{suffix}-kv                      ·· no workload grant at va
 │
 ├─ secret  token-broker-gh-app-private-key◄── Secrets User ── gh-token-broker-mi
 ├─ secret  agent-gpg-private-key          ◄── Secrets User ── coder-mi
-├─ secret  vercel-ai-gateway-api-key      ◄── Secrets User ── coder-mi, planner-mi, reviewer-mi
-├─ secret  agent-gpg-public-key           ·· none
-├─ secret  agent-gpg-fingerprint          ·· none
-└─ secret  argo-executor-token            ·· none  (copied into a K8s Secret by hand)
+├─ secret  vercel-ai-gateway-api-key        ◄── Secrets User ── coder-mi, planner-mi, reviewer-mi
+├─ secret  viewer-github-oauth-client-id    ◄── Secrets User ── platform-services-mi
+├─ secret  viewer-github-oauth-client-secret◄── Secrets User ── platform-services-mi
+├─ secret  viewer-session-password          ◄── Secrets User ── platform-services-mi
+├─ secret  agent-gpg-public-key             ·· none
+├─ secret  agent-gpg-fingerprint            ·· none
+└─ secret  argo-executor-token              ·· none  (copied into a K8s Secret by hand)
 
 
 STORAGE ACCOUNT  aisdlc{suffix}artifacts            ◄── Blob Delegator ── platform-services-mi
@@ -183,14 +186,17 @@ One table per service. Rows are the narrowest scope a grant can land on; columns
 
 **Key Vault** — `Key Vault Secrets User`, one assignment per secret
 
-| Secret | `gh-token-broker` | `planner` | `coder` | `reviewer` |
-|---|:---:|:---:|:---:|:---:|
-| `token-broker-gh-app-private-key` | Read | | | |
-| `agent-gpg-private-key` | | | Read | |
-| `vercel-ai-gateway-api-key` | | Read | Read | Read |
-| `agent-gpg-public-key` | | | | |
-| `agent-gpg-fingerprint` | | | | |
-| `argo-executor-token` | | | | |
+| Secret | `platform-services` | `gh-token-broker` | `planner` | `coder` | `reviewer` |
+|---|:---:|:---:|:---:|:---:|:---:|
+| `token-broker-gh-app-private-key` | | Read | | | |
+| `agent-gpg-private-key` | | | | Read | |
+| `vercel-ai-gateway-api-key` | | | Read | Read | Read |
+| `viewer-github-oauth-client-id` | Read | | | | |
+| `viewer-github-oauth-client-secret` | Read | | | | |
+| `viewer-session-password` | Read | | | | |
+| `agent-gpg-public-key` | | | | | |
+| `agent-gpg-fingerprint` | | | | | |
+| `argo-executor-token` | | | | | |
 
 **Blob Storage**
 
@@ -224,7 +230,7 @@ One table per service. Rows are the narrowest scope a grant can land on; columns
 | `platform/platform-services` | Cluster | [`authentication.k8s.io/tokenreviews: create`](https://kubernetes.io/docs/reference/kubernetes-api/definitions/token-review-v1-authentication/) |
 | `platform/platform-services` | `agents` namespace | `pods: get` |
 
-The broker's `github-broker-secrets` SecretProviderClass mounts only `token-broker-gh-app-private-key`, using its existing secret-scoped Key Vault grant. No secret values or Kubernetes Secret synchronization are managed by Terraform.
+The broker's `github-broker-secrets` SecretProviderClass mounts only `token-broker-gh-app-private-key`, using its existing secret-scoped Key Vault grant. No secret values or Kubernetes Secret synchronization are managed by Terraform. Platform-services uses `platform-services-secrets` to mount `viewer-github-oauth-client-id`, `viewer-github-oauth-client-secret` and `viewer-session-password`, with no Secret sync.
 
 ### Network reach
 
@@ -251,6 +257,7 @@ The network rules let every node reach these services. Only the identity grants 
 
 ## Unverified
 
+- For [#66](https://github.com/flok-ai/infrastructure/issues/66) (duplicate scope of [#47](https://github.com/flok-ai/infrastructure/issues/47)), verify that the staged plans add only the three secret-scoped role assignments and the `platform-services-secrets` SecretProviderClass. After applying, confirm a platform-services pod mounts the three viewer secret files without printing their values.
 - For [#60](https://github.com/flok-ai/infrastructure/issues/60), verify that the Terraform plan adds only the `agents/run-reporter` ServiceAccount. After applying, run `kubectl -n agents get sa run-reporter -o yaml` and confirm that `automountServiceAccountToken: false` is set and the `azure.workload.identity/client-id` annotation is absent.
 - For [#46](https://github.com/flok-ai/infrastructure/issues/46), verify the staged plans add only `reviewer-mi`, its federated credential, the gateway-key role assignment and `reviewer-secrets`. Expect an in-place client ID annotation on the existing `reviewer` ServiceAccount. After applying, verify that a reviewer test pod can read the mounted gateway-key file without printing its value.
 - For [#57](https://github.com/flok-ai/infrastructure/issues/57), review `make plan-identities` for exactly one added role assignment and zero changes or removals. After applying, manually dispatch the broker’s [release workflow](https://github.com/flok-ai/github-broker/actions/workflows/release.yaml) on `main` for a commit with a published `sha-<full-commit>` tag. Verify that the version and SHA tags have the same manifest digest and that CI still pushes images on merge to `main`.

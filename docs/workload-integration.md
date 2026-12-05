@@ -55,6 +55,34 @@ spec:
 > [!IMPORTANT]
 > **ADR discrepancy:** [ADR-003](https://github.com/flok-ai/flok/blob/main/architecture/decisions/003-platform-services-vs-agent-pods.md) lists planner and coder as the initial release’s Key Vault readers. [#46](https://github.com/flok-ai/infrastructure/issues/46) extends the same secret-scoped pattern to reviewer. The reviewer workflow wiring is tracked in [workflows#20](https://github.com/flok-ai/workflows/issues/20).
 
+## Platform services secret mounts
+
+- SecretProviderClass `platform-services-secrets` (root `platform_services_secret_provider_class_name`).
+- Mounted file names: `viewer-github-oauth-client-id`, `viewer-github-oauth-client-secret`, `viewer-session-password`.
+- Label the pod `azure.workload.identity/use: "true"` and mount the CSI volume read-only. No Kubernetes Secret synchronization is configured.
+
+```yaml
+# Pod metadata:
+metadata:
+  labels:
+    azure.workload.identity/use: "true"
+# Pod spec fragment:
+spec:
+  serviceAccountName: platform-services
+  automountServiceAccountToken: false
+  volumes:
+    - name: platform-services-secrets
+      csi:
+        driver: secrets-store.csi.k8s.io
+        readOnly: true
+        volumeAttributes:
+          secretProviderClass: platform-services-secrets
+  # Add to the main container's volumeMounts:
+  # - name: platform-services-secrets
+  #   mountPath: /mnt/platform-services-secrets
+  #   readOnly: true
+```
+
 ## Platform services (ADR-017)
 
 - Run as ServiceAccount `platform-services` in `platform`. Azure workload identity still provides access to Blob Storage and PostgreSQL.

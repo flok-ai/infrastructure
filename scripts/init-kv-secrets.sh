@@ -8,6 +8,9 @@ secret_names=(
   agent-gpg-public-key             # placeholder, tagged → GPG script
   agent-gpg-fingerprint            # placeholder, tagged → GPG script
   vercel-ai-gateway-api-key         # populated by hand
+  viewer-github-oauth-client-id     # populated by hand
+  viewer-github-oauth-client-secret # populated by hand
+  viewer-session-password           # populated by hand
   argo-executor-token              # populated by hand
 )
 
