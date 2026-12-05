@@ -46,16 +46,6 @@ moved {
 }
 
 moved {
-  from = module.cluster.azurerm_role_assignment.argo_controller_on_blob
-  to   = module.identities.azurerm_role_assignment.argo_controller_on_blob
-}
-
-moved {
-  from = module.cluster.azurerm_role_assignment.argo_server_on_blob
-  to   = module.identities.azurerm_role_assignment.argo_server_on_blob
-}
-
-moved {
   from = module.cluster.azurerm_role_assignment.token_broker_on_kv
   to   = module.identities.azurerm_role_assignment.token_broker_on_kv
 }

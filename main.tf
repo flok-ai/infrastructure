@@ -76,7 +76,6 @@ module "identities" {
   key_vault_id                 = module.shared.key_vault.id
   artifacts_container_id       = module.shared.storage.artifacts.container_id
   artifacts_storage_account_id = module.shared.storage.artifacts.id
-  argo_container_id            = module.shared.storage.argo.container_id
 
   workload_identities    = toset(keys(merge(local.workload_identities, local.agent_identities)))
   key_vault_secret_names = var.key_vault_secret_names
@@ -201,14 +200,6 @@ locals {
     gh-token-broker = {
       namespace        = var.github_broker_namespace
       service_accounts = ["token-broker"]
-    }
-    argo-workflow-controller = {
-      namespace        = var.argo_namespace
-      service_accounts = ["argo-workflow-controller"]
-    }
-    argo-server = {
-      namespace        = var.argo_namespace
-      service_accounts = ["argo-server"]
     }
   }
 }
