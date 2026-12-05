@@ -68,7 +68,7 @@ azure_imds_endpoint = "169.254.169.254"
 
 postgres_version   = "17"
 postgres_sku_name  = "B_Standard_B1ms" # Burstable
-postgres_databases = ["workflow", "argo"]
+postgres_databases = ["workflow"]
 
 # =================
 #  Platform Stop
