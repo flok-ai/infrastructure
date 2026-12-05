@@ -17,14 +17,24 @@ locals {
     }
   ]...)
 
-  # Keep the existing foreman ServiceAccount address after removing Azure federation.
-  platform_service_accounts = merge(local.federated_service_accounts, {
-    "${var.agents_namespace}/foreman" = {
-      identity  = null
-      namespace = var.agents_namespace
-      name      = "foreman"
-    }
-  })
+  # Preserve Kubernetes access at the existing addresses after removing Azure federation.
+  platform_service_accounts = merge(
+    local.federated_service_accounts,
+    {
+      "${var.agents_namespace}/foreman" = {
+        identity  = null
+        namespace = var.agents_namespace
+        name      = "foreman"
+      }
+    },
+    {
+      for name in ["argo-workflow-controller", "argo-server"] : "${var.argo_namespace}/${name}" => {
+        identity  = null
+        namespace = var.argo_namespace
+        name      = name
+      }
+    },
+  )
 }
 
 resource "kubernetes_service_account_v1" "platform" {

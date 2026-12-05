@@ -88,23 +88,6 @@ resource "azurerm_role_assignment" "platform_services_on_viewer_secrets" {
   principal_id         = azurerm_user_assigned_identity.workloads["platform-services"].principal_id
 }
 
-# Argo artifact repository. Workflow step pods (Argo executor) are NOT granted access -
-# agent pods get no cloud identity (ADR-003).
-
-# Controller - writes and garbage-collects
-resource "azurerm_role_assignment" "argo_controller_on_blob" {
-  role_definition_name = "Storage Blob Data Contributor"
-  scope                = var.argo_container_id
-  principal_id         = azurerm_user_assigned_identity.workloads["argo-workflow-controller"].principal_id
-}
-
-# Server - reads for the UI
-resource "azurerm_role_assignment" "argo_server_on_blob" {
-  role_definition_name = "Storage Blob Data Reader"
-  scope                = var.argo_container_id
-  principal_id         = azurerm_user_assigned_identity.workloads["argo-server"].principal_id
-}
-
 # Token broker - read the GitHub App private key
 resource "azurerm_role_assignment" "token_broker_on_kv" {
   role_definition_name = "Key Vault Secrets User"

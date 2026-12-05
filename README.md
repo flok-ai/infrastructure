@@ -44,14 +44,13 @@ Resource group names carry no random suffix. AKS creates its own node resources 
 | Public IP | `ai-sdlc-ingress-ip` | networking | Reserved, unused |
 | PostgreSQL Flexible Server | `ai-sdlc-{suffix}-psql` | shared | v17, Burstable B1ms, North Europe, Entra-only auth; database `workflow` |
 | Storage account | `aisdlc{suffix}artifacts` | shared | Containers `artifacts`, `local-dev`; shared keys off |
-| Storage account | `aisdlc{suffix}argo` | shared | Container `argo` (Argo artifact repository); shared keys off |
 | Key Vault | `ai-sdlc-{suffix}-kv` | shared | RBAC mode; secret values added manually, never in Terraform |
 | Container registry | `aisdlc{suffix}cr` | shared | Basic SKU, admin user off |
 | Log Analytics workspace | `ai-sdlc-log-analytics` | shared | North Europe, 30-day retention, 0.1 GB/day cap; see [monitoring costs](./docs/monitoring.md) |
 | Entra app + service principal | `ai-sdlc-local-dev` | shared | Runs the artifact service from a laptop; credential created manually |
 | AKS cluster | `ai-sdlc-{suffix}-cluster` | cluster | Free tier; Entra ID + Azure RBAC, local accounts off; OIDC issuer and workload identity; Azure CNI Overlay with Cilium; Key Vault CSI add-on |
 | Data collection rule | `MSCI-northeurope-{cluster}` | cluster | Container Insights: `ContainerLogV2`, `KubeEvents`, `KubePodInventory` |
-| Managed identities | 13, see [Identity and access model](#identity-and-access-model-iam) | identities, platform_stop_mi | User-assigned |
+| Managed identities | 11, see [Identity and access model](#identity-and-access-model-iam) | identities, platform_stop_mi | User-assigned |
 | Role assignments | see [Identity and access model](#identity-and-access-model-iam) | shared, identities, cluster, platform_stop_mi | Scoped to the narrowest resource |
 
 ### Network access
@@ -66,7 +65,7 @@ Resource group names carry no random suffix. AKS creates its own node resources 
 
 | Service | Access |
 |---|---|
-| Key Vault, both storage accounts | Public endpoint, default deny. Allow AKS subnet via service endpoint and `admin_ip_ranges`; trusted Azure service bypass is also enabled. Authentication and role assignments still apply. |
+| Key Vault, the artifacts storage account | Public endpoint, default deny. Allow AKS subnet via service endpoint and `admin_ip_ranges`; trusted Azure service bypass is also enabled. Authentication and role assignments still apply. |
 | PostgreSQL | Public endpoint, firewall: cluster egress IP, `admin_ip_ranges`. Flexible Server has no service endpoint support. Public endpoint does not imply public-internet routing between Azure services; see [Microsoft global network](https://learn.microsoft.com/en-us/azure/networking/microsoft-global-network). |
 | ACR | Public endpoint. Basic SKU has no network rules. Kubelet pulls; only the three GitHub push identities can push. |
 
@@ -119,8 +118,8 @@ Each Azure-federated ServiceAccount is trusted by one managed identity through a
   │  token-broker                          │ ══FIC══► gh-token-broker-mi
   └────────────────────────────────────────┘
   ┌─ argo ─────────────────────────────────┐
-  │  argo-workflow-controller              │ ══FIC══► argo-workflow-controller-mi
-  │  argo-server                           │ ══FIC══► argo-server-mi
+  │  argo-workflow-controller              │ ── no Azure identity
+  │  argo-server                           │ ── no Azure identity
   └────────────────────────────────────────┘
   ┌─ agents  (untrusted: PSS baseline, IMDS blocked) ┐
   │  foreman      (trusted bootstrap step) │ ── no Azure identity
@@ -164,12 +163,6 @@ STORAGE ACCOUNT  aisdlc{suffix}artifacts            ◄── Blob Delegator ─
 └─ container  local-dev                   ◄── Blob Data Contributor ── ai-sdlc-local-dev
 
 
-STORAGE ACCOUNT  aisdlc{suffix}argo                 ·· no workload grant at account scope
-│
-└─ container  argo                        ◄── Blob Data Contributor ── argo-workflow-controller-mi
-                                          ◄── Blob Data Reader ─────── argo-server-mi
-
-
 POSTGRESQL  ai-sdlc-{suffix}-psql                   Entra-only auth; Entra admin = deployer
 │                                                     (Azure RBAC grants no data access here)
 │
@@ -197,15 +190,13 @@ One table per service. Rows are the narrowest scope a grant can land on; columns
 
 **Blob Storage**
 
-| Scope | `platform-services` | `ai-sdlc-local-dev` | `argo-workflow-controller` | `argo-server` |
-|---|:---:|:---:|:---:|:---:|
-| `aisdlc{suffix}artifacts` account | Delegator¹ | Delegator¹ | | |
-| └ `artifacts` container | Read/write | Read/write | | |
-| └ `local-dev` container | | Read/write | | |
-| `aisdlc{suffix}argo` account | | | | |
-| └ `argo` container | | | Read/write | Read |
+| Scope | `platform-services` | `ai-sdlc-local-dev` |
+|---|:---:|:---:|
+| `aisdlc{suffix}artifacts` account | Delegator¹ | Delegator¹ |
+| └ `artifacts` container | Read/write | Read/write |
+| └ `local-dev` container | | Read/write |
 
-- Read/write = `Storage Blob Data Contributor`; Read = `Storage Blob Data Reader`.
+- Read/write = `Storage Blob Data Contributor`.
 - ¹ `Storage Blob Delegator`: signs user-delegation SAS URLs. Grants no blob access by itself; a SAS can't exceed the container-scoped grant.
 
 **PostgreSQL** — database roles granted with SQL, not Azure RBAC
@@ -232,7 +223,7 @@ The broker's `github-broker-secrets` SecretProviderClass mounts only `token-brok
 Applies to every pod, not per identity:
 
 ```
-  any pod on AKS nodes ──service endpoint──► Key Vault, both storage accounts
+  any pod on AKS nodes ──service endpoint──► Key Vault, the artifacts storage account
   any pod on AKS nodes ──egress public IP──► PostgreSQL (firewall allowlist)
 ```
 
@@ -252,6 +243,7 @@ The network rules let every node reach these services. Only the identity grants 
 
 ## Unverified
 
+- For [#70](https://github.com/flok-ai/infrastructure/issues/70), check the retiring account is empty with `az storage blob list --account-name <argo-account> --container-name argo --auth-mode login`. With the cluster running, use the full `make plan` to review the retirement across modules. Expect three address moves for the retained artifacts resources, nine destroys for the retiring storage account, container, three grants, two federated credentials and two identities, and only the in-place client ID annotation removals on the two Argo ServiceAccounts. After applying, verify both ServiceAccounts still exist, the controller is running without restarts, and the Argo hello-world workflow succeeds.
 - For [#63](https://github.com/flok-ai/infrastructure/issues/63), verify that platform-services still connects to `workflow` after the database cleanup.
 - For the local-dev artifact grant, verify that `make plan-shared` adds the container-scoped role assignment. After applying, use `ai-sdlc-local-dev` from an allowed IP to upload, read, and delete a test blob in the `artifacts` container.
 - For [#47](https://github.com/flok-ai/infrastructure/issues/47), run `make init-kv-secrets` before planning: the role assignments are scoped to the three `viewer-*` secrets, which must exist. Verify that the plan then adds only the three `platform-services-mi` role assignments and the `platform-services-secrets` SecretProviderClass. The placeholder secrets come from the script and do not appear in the plan. After populating the secrets and applying, verify that a platform-services pod mounting the class sees three files, without printing their values.

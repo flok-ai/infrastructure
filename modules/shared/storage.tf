@@ -1,26 +1,24 @@
 # ==============
 #  Blob Storage
 # ==============
-# Two accounts, same settings, separate access:
-#   artifacts - backs the artifact service (ADR-005). In-cluster agents use the service.
-#   argo      - Argo Workflows artifact repository
-
-locals {
-  storage_accounts = {
-    artifacts = {
-      name      = "${local.name_squished}artifacts"
-      container = "artifacts"
-    }
-    argo = {
-      name      = "${local.name_squished}argo"
-      container = "argo"
-    }
-  }
+# Keep the deployed artifacts resources protected during the Argo retirement.
+moved {
+  from = azurerm_storage_account.storage["artifacts"]
+  to   = azurerm_storage_account.artifacts
 }
 
-resource "azurerm_storage_account" "storage" {
-  for_each                 = local.storage_accounts
-  name                     = each.value.name
+moved {
+  from = azurerm_storage_container.containers["artifacts"]
+  to   = azurerm_storage_container.artifacts
+}
+
+moved {
+  from = azurerm_role_assignment.storage_admin["artifacts"]
+  to   = azurerm_role_assignment.artifacts_admin
+}
+
+resource "azurerm_storage_account" "artifacts" {
+  name                     = "${local.name_squished}artifacts"
   resource_group_name      = azurerm_resource_group.shared_rg.name
   location                 = azurerm_resource_group.shared_rg.location
   account_tier             = "Standard"
@@ -47,10 +45,9 @@ resource "azurerm_storage_account" "storage" {
 }
 
 # Created via the management plane (storage_account_id), so the network rules above don't block Terraform.
-resource "azurerm_storage_container" "containers" {
-  for_each              = local.storage_accounts
-  name                  = each.value.container
-  storage_account_id    = azurerm_storage_account.storage[each.key].id
+resource "azurerm_storage_container" "artifacts" {
+  name                  = "artifacts"
+  storage_account_id    = azurerm_storage_account.artifacts.id
   container_access_type = "private"
 
   lifecycle {
@@ -61,10 +58,9 @@ resource "azurerm_storage_container" "containers" {
 # Admin can browse and manage blobs in the portal (data plane). Account scope, not container: the
 # assignee is the deployer, and account scope lets the portal list containers. Still needs an
 # allowed IP in the network rules to reach the data plane.
-resource "azurerm_role_assignment" "storage_admin" {
-  for_each             = local.storage_accounts
+resource "azurerm_role_assignment" "artifacts_admin" {
   role_definition_name = "Storage Blob Data Owner"
-  scope                = azurerm_storage_account.storage[each.key].id
+  scope                = azurerm_storage_account.artifacts.id
   principal_id         = data.azurerm_client_config.current.object_id # Me
 }
 
@@ -86,10 +82,10 @@ resource "azuread_service_principal" "local_dev" {
   owners    = [data.azurerm_client_config.current.object_id]
 }
 
-# Not part of local.storage_accounts: only the artifacts account gets this container.
+# Keep laptop development blobs in a dedicated container.
 resource "azurerm_storage_container" "local_dev" {
   name                  = "local-dev"
-  storage_account_id    = azurerm_storage_account.storage["artifacts"].id
+  storage_account_id    = azurerm_storage_account.artifacts.id
   container_access_type = "private"
 
   lifecycle {
@@ -106,14 +102,14 @@ resource "azurerm_role_assignment" "local_dev_blob_contributor" {
 
 resource "azurerm_role_assignment" "local_dev_blob_contributor_on_artifacts" {
   role_definition_name = "Storage Blob Data Contributor"
-  scope                = azurerm_storage_container.containers["artifacts"].id
+  scope                = azurerm_storage_container.artifacts.id
   principal_id         = azuread_service_principal.local_dev.object_id
   principal_type       = "ServicePrincipal"
 }
 
 resource "azurerm_role_assignment" "local_dev_blob_delegator" {
   role_definition_name = "Storage Blob Delegator"
-  scope                = azurerm_storage_account.storage["artifacts"].id
+  scope                = azurerm_storage_account.artifacts.id
   principal_id         = azuread_service_principal.local_dev.object_id
   principal_type       = "ServicePrincipal"
 }

@@ -43,10 +43,6 @@ variable "artifacts_storage_account_id" {
   description = "Scope for Storage Blob Delegator - user delegation keys are account-level."
 }
 
-variable "argo_container_id" {
-  type = string
-}
-
 # Workload identities
 # -------------------
 
@@ -55,8 +51,8 @@ variable "workload_identities" {
   description = "Workload identity names, including the approved agent secret-read identities (#26, #46)."
 
   validation {
-    condition     = alltrue([for k in ["platform-services", "gh-token-broker", "argo-workflow-controller", "argo-server", "coder", "planner", "reviewer"] : contains(var.workload_identities, k)])
-    error_message = "Must include platform-services, gh-token-broker, argo-workflow-controller, argo-server, coder, planner and reviewer because grants reference them."
+    condition     = alltrue([for k in ["platform-services", "gh-token-broker", "coder", "planner", "reviewer"] : contains(var.workload_identities, k)])
+    error_message = "Must include platform-services, gh-token-broker, coder, planner and reviewer because grants reference them."
   }
 }
 

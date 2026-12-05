@@ -16,12 +16,12 @@ output "postgres" {
 
 output "storage" {
   value = {
-    for k, sa in azurerm_storage_account.storage : k => {
-      name                  = sa.name
-      id                    = sa.id
-      primary_blob_endpoint = sa.primary_blob_endpoint
-      container_name        = azurerm_storage_container.containers[k].name
-      container_id          = azurerm_storage_container.containers[k].id
+    artifacts = {
+      name                  = azurerm_storage_account.artifacts.name
+      id                    = azurerm_storage_account.artifacts.id
+      primary_blob_endpoint = azurerm_storage_account.artifacts.primary_blob_endpoint
+      container_name        = azurerm_storage_container.artifacts.name
+      container_id          = azurerm_storage_container.artifacts.id
     }
   }
 }
