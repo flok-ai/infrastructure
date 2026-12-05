@@ -60,6 +60,11 @@ spec:
 - Run as ServiceAccount `platform-services` in `platform`. Azure workload identity still provides access to Blob Storage and PostgreSQL.
 - The ServiceAccount can create [TokenReview](https://kubernetes.io/docs/reference/kubernetes-api/definitions/token-review-v1-authentication/) requests and get pods in `agents` to verify the caller. The Deployment lives in [platform-services](https://github.com/flok-ai/platform-services/issues/69).
 
+## Run viewer secrets (#47)
+
+- SecretProviderClass `platform-services-secrets` in `platform` (root variable `platform_services_secret_provider_class_name`) mounts `viewer-github-oauth-client-id`, `viewer-github-oauth-client-secret` and `viewer-session-password` as files named after the secrets. It uses the existing `platform-services-mi`, with a `Key Vault Secrets User` grant on each secret.
+- The Deployment must set the workload-identity pod label and mount the CSI volume read-only. No Kubernetes Secret synchronization is configured.
+
 ## GitHub token broker
 
 - Runs as ServiceAccount `token-broker` in `github-broker`, annotated for `gh-token-broker-mi`.

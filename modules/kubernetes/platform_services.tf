@@ -1,3 +1,42 @@
+# ====================
+# Viewer Secret Mount
+# ====================
+# CSI reads the values at pod mount time; Terraform manages references only (#47).
+locals {
+  viewer_secret_names = [
+    var.key_vault_secret_names.viewer_github_oauth_client_id,
+    var.key_vault_secret_names.viewer_github_oauth_client_secret,
+    var.key_vault_secret_names.viewer_session_password,
+  ]
+}
+
+resource "kubernetes_manifest" "platform_services_secrets" {
+  manifest = {
+    apiVersion = "secrets-store.csi.x-k8s.io/v1"
+    kind       = "SecretProviderClass"
+    metadata = {
+      name      = var.platform_services_secret_provider_class_name
+      namespace = kubernetes_namespace_v1.ns[var.platform_namespace].metadata[0].name
+    }
+    spec = {
+      provider = "azure"
+      parameters = {
+        usePodIdentity = "false"
+        clientID       = var.workload_client_ids["platform-services"]
+        keyvaultName   = var.key_vault_name
+        tenantId       = var.key_vault_tenant_id
+        objects = yamlencode({
+          array = [for secret_name in local.viewer_secret_names : yamlencode({
+            objectName    = secret_name
+            objectType    = "secret"
+            objectVersion = ""
+          })]
+        })
+      }
+    }
+  }
+}
+
 # =======================================
 # Platform Services Caller Authentication
 # =======================================
