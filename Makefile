@@ -100,6 +100,76 @@ init-kv-secrets:
 reset-sdlc-secrets:
 	@bash scripts/reset-sdlc-secrets.sh
 
+# ACR cleanup: keeps the newest 5 `sha-*` tags per repository. Version tags (0.3.0) never match
+# the filter, and locked tags and manifests are skipped (no --include-locked). Runs as a one-off
+# ACR Task (`az acr run`), so nothing is created in Terraform. --max-tags (not --keep) is what
+# lets purge delete tags without --ago; the two flags cannot be combined.
+# Do NOT add --untagged: our images are OCI indexes, and the dry run listed the untagged children
+# of kept images (release tags, latest) as "Would delete". That would break them. This purge
+# removes tags only; manifests stay behind untagged until a separate, index-aware cleanup.
+# The summary output is only available once all modules are applied; otherwise pass ACR_NAME.
+ACR_NAME     ?= $(shell terraform output -json summary 2>/dev/null | jq -r '.shared.container_registry.name // empty' 2>/dev/null)
+ACR_PURGE_FILTER ?= .*:^sha-.*
+ACR_PURGE_MAX_TAGS ?= 5
+acr_purge_cmd = acr purge --filter '$(ACR_PURGE_FILTER)' --max-tags $(ACR_PURGE_MAX_TAGS)
+
+.PHONY: purge-acr-dry-run purge-acr
+purge-acr-dry-run:
+	$(call require,ACR_NAME,$(ACR_NAME))
+	az acr run --registry "$(ACR_NAME)" --cmd "$(acr_purge_cmd) --dry-run" /dev/null
+
+purge-acr:
+	$(call require,ACR_NAME,$(ACR_NAME))
+	az acr run --registry "$(ACR_NAME)" --cmd "$(acr_purge_cmd)" /dev/null
+
+# Deletes untagged manifests that no remaining tag references, calculated at run time (see the
+# script header). Run it after `make purge-acr`, which only removes tags and so leaves orphans.
+# Needs docker, az and jq locally. MIN_AGE_HOURS (default 24) keeps it clear of in-flight builds.
+.PHONY: sweep-acr-dry-run sweep-acr
+sweep-acr-dry-run:
+	$(call require,ACR_NAME,$(ACR_NAME))
+	ACR_NAME="$(ACR_NAME)" bash scripts/sweep-acr.sh --dry-run
+
+sweep-acr:
+	$(call require,ACR_NAME,$(ACR_NAME))
+	ACR_NAME="$(ACR_NAME)" bash scripts/sweep-acr.sh
+
+# Locks every semantic-version tag (e.g. 0.3.0, no `v` prefix: that is what the release import
+# creates) and its manifest digest (write-enabled=false) in every repository. A tag lock does not
+# lock the manifest, and the lock blocks overwrite and deletion. Re-locking is harmless, so run it
+# after each release. Our images are OCI indexes, and locking an index does not lock its untagged
+# child manifests, so each child digest is locked too. Reading the children needs `docker` and an
+# ACR login, which this target does itself.
+# `make lock-releases-dry-run` lists what would be locked.
+ACR_LOCK_TAG_PATTERN ?= ^[0-9]+\.[0-9]+\.[0-9]+$$
+define acr_lock_releases
+set -eu; \
+az acr login --name "$(ACR_NAME)" >/dev/null; \
+for repo in $$(az acr repository list --name "$(ACR_NAME)" --output tsv); do \
+  tags="$$(az acr repository show-tags --name "$(ACR_NAME)" --repository "$$repo" --output tsv | grep -E '$(ACR_LOCK_TAG_PATTERN)' || true)"; \
+  echo "scanning $$repo: $$(printf '%s\n' "$$tags" | grep -c . || true) version tag(s)"; \
+  for tag in $$tags; do \
+    digest="$$(az acr repository show --name "$(ACR_NAME)" --image "$$repo:$$tag" --query digest --output tsv)"; \
+    echo "$$repo:$$tag -> $$digest"; \
+    $(1) az acr repository update --name "$(ACR_NAME)" --image "$$repo:$$tag" --write-enabled false; \
+    $(1) az acr repository update --name "$(ACR_NAME)" --image "$$repo@$$digest" --write-enabled false; \
+    for child in $$(docker buildx imagetools inspect "$(ACR_NAME).azurecr.io/$$repo:$$tag" --raw | jq -r '.manifests[]?.digest'); do \
+      echo "  child $$child"; \
+      $(1) az acr repository update --name "$(ACR_NAME)" --image "$$repo@$$child" --write-enabled false; \
+    done; \
+  done; \
+done
+endef
+
+.PHONY: lock-releases-dry-run lock-releases
+lock-releases-dry-run:
+	$(call require,ACR_NAME,$(ACR_NAME))
+	@$(call acr_lock_releases,echo DRY RUN:)
+
+lock-releases:
+	$(call require,ACR_NAME,$(ACR_NAME))
+	@$(call acr_lock_releases,)
+
 # Chart 2.0.16 runs Argo v4.1.6, matching the local CLI.
 ARGO_CHART_VERSION := 2.0.16
 ARGO_VERSION := v4.1.6

@@ -95,6 +95,38 @@ env -u ARGO_SERVER argo submit --namespace agents --watch workflows/argo-hello-w
 - `ARGO_NAMESPACE` and `AGENTS_NAMESPACE` in Make must match Terraform's namespace defaults. The values file and hello-world manifest also use those names; update them together if renaming namespaces.
 - `make uninstall-argo` removes only the Helm release. CRDs, Workflow objects, the executor token Secret and Terraform resources remain.
 
+## Maintain the container registry
+
+The registry (Basic SKU) has no retention policy, and CI pushes a `sha-<commit>` tag on every merge. Cleanup and release locking run by hand with the Azure CLI, from your machine: they are not Terraform resources, and neither agents nor GitHub Actions have this access. They need `az` (logged in), `docker` with buildx, and `jq`. `ACR_NAME` defaults to the `summary` Terraform output; override it as a Make variable if that output is unavailable.
+
+Every destructive step has a dry run. Read it before the live run.
+
+**After each release** (a bare semantic-version tag such as `0.3.1`, published by the tag-triggered publish workflows):
+
+```sh
+make lock-releases-dry-run
+make lock-releases
+```
+
+- Sets `write-enabled=false` on every semantic-version tag, its manifest digest and, because our images are OCI indexes, each child manifest. A tag lock alone does not protect the digest or the children.
+- Re-running is harmless, so run it after every release.
+
+**Every few weeks, or when the registry nears its 10 GiB included storage:**
+
+```sh
+make purge-acr-dry-run
+make purge-acr
+# at least a day later:
+make sweep-acr-dry-run
+make sweep-acr
+```
+
+- `purge-acr` keeps the newest 5 `sha-*` tags per repository. It deletes tags only, so it frees little space by itself. Version tags and `latest` never match its filter, and locked items are skipped.
+- `sweep-acr` deletes untagged manifests that no remaining tag references, calculated at run time. It leaves manifests younger than 24 hours alone (`MIN_AGE_HOURS`), so run it the day after the purge to catch what the purge just orphaned. It skips repositories with no tags and stops if it cannot read an index.
+- Do not add `--untagged` to the purge. The built-in option lists the untagged children of kept indexes as orphans. Deleting those would leave a tag whose image cannot be pulled.
+- Afterwards, pull a few images, for example a release tag and `latest` of each repository, to confirm they still resolve.
+- Anything that pins an older `sha-*` tag or digest breaks once it is purged. Check before the live run.
+
 ## After apply — manual steps
 
 Kept out of Terraform so secrets never land in state, or because no azurerm resource covers it.
