@@ -134,10 +134,3 @@ resource "azurerm_role_assignment" "github_broker_acr_push" {
   scope                = var.container_registry_id
   principal_id         = azurerm_user_assigned_identity.github_broker_mi.principal_id
 }
-
-# Release tagging uses server-side import, which AcrPush does not authorize.
-resource "azurerm_role_assignment" "github_broker_acr_import" {
-  role_definition_name = "Container Registry Data Importer and Data Reader"
-  scope                = var.container_registry_id
-  principal_id         = azurerm_user_assigned_identity.github_broker_mi.principal_id
-}
