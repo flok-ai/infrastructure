@@ -76,12 +76,12 @@ resource "azurerm_role_assignment" "platform_services_delegator_on_artifacts" {
   principal_id         = azurerm_user_assigned_identity.workloads["platform-services"].principal_id
 }
 
-# Platform services - run viewer sign-in secrets (#47), granted per secret.
-resource "azurerm_role_assignment" "platform_services_on_viewer_secrets" {
+# Platform services - sign-in secrets (#47), granted per secret.
+resource "azurerm_role_assignment" "platform_services_on_sign_in_secrets" {
   for_each = {
-    github_oauth_client_id     = var.key_vault_secret_names.viewer_github_oauth_client_id
-    github_oauth_client_secret = var.key_vault_secret_names.viewer_github_oauth_client_secret
-    session_password           = var.key_vault_secret_names.viewer_session_password
+    github_oauth_client_id     = var.key_vault_secret_names.github_oauth_client_id
+    github_oauth_client_secret = var.key_vault_secret_names.github_oauth_client_secret
+    session_password           = var.key_vault_secret_names.session_password
   }
   role_definition_name = "Key Vault Secrets User"
   scope                = "${var.key_vault_id}/secrets/${each.value}"

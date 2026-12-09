@@ -9,9 +9,9 @@ secret_names=(
   agent-gpg-fingerprint            # placeholder, tagged → GPG script
   vercel-ai-gateway-api-key         # populated by hand
   argo-executor-token              # populated by hand
-  viewer-github-oauth-client-id     # populated by hand
-  viewer-github-oauth-client-secret # populated by hand
-  viewer-session-password           # populated by hand, at least 32 characters
+  github-oauth-client-id           # populated by hand
+  github-oauth-client-secret       # populated by hand
+  session-password                 # populated by hand, at least 32 characters
 )
 
 bootstrap_value='INIT-ONLY-CHANGE-ME'

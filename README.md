@@ -148,9 +148,9 @@ KEY VAULT  ai-sdlc-{suffix}-kv                      ·· no workload grant at va
 ├─ secret  token-broker-gh-app-private-key◄── Secrets User ── gh-token-broker-mi
 ├─ secret  agent-gpg-private-key          ◄── Secrets User ── coder-mi
 ├─ secret  vercel-ai-gateway-api-key      ◄── Secrets User ── coder-mi, planner-mi, reviewer-mi
-├─ secret  viewer-github-oauth-client-id  ◄── Secrets User ── platform-services-mi
-├─ secret  viewer-github-oauth-client-secret◄── Secrets User ── platform-services-mi
-├─ secret  viewer-session-password        ◄── Secrets User ── platform-services-mi
+├─ secret  github-oauth-client-id         ◄── Secrets User ── platform-services-mi
+├─ secret  github-oauth-client-secret     ◄── Secrets User ── platform-services-mi
+├─ secret  session-password               ◄── Secrets User ── platform-services-mi
 ├─ secret  agent-gpg-public-key           ·· none
 ├─ secret  agent-gpg-fingerprint          ·· none
 └─ secret  argo-executor-token            ·· none  (copied into a K8s Secret by hand)
@@ -181,9 +181,9 @@ One table per service. Rows are the narrowest scope a grant can land on; columns
 | `token-broker-gh-app-private-key` | Read | | | | |
 | `agent-gpg-private-key` | | | | Read | |
 | `vercel-ai-gateway-api-key` | | | Read | Read | Read |
-| `viewer-github-oauth-client-id` | | Read | | | |
-| `viewer-github-oauth-client-secret` | | Read | | | |
-| `viewer-session-password` | | Read | | | |
+| `github-oauth-client-id` | | Read | | | |
+| `github-oauth-client-secret` | | Read | | | |
+| `session-password` | | Read | | | |
 | `agent-gpg-public-key` | | | | | |
 | `agent-gpg-fingerprint` | | | | | |
 | `argo-executor-token` | | | | | |
@@ -246,7 +246,7 @@ The network rules let every node reach these services. Only the identity grants 
 - For [#70](https://github.com/flok-ai/infrastructure/issues/70), check the retiring account is empty with `az storage blob list --account-name <argo-account> --container-name argo --auth-mode login`. With the cluster running, use the full `make plan` to review the retirement across modules. Expect three address moves for the retained artifacts resources, nine destroys for the retiring storage account, container, three grants, two federated credentials and two identities, and only the in-place client ID annotation removals on the two Argo ServiceAccounts. After applying, verify both ServiceAccounts still exist, the controller is running without restarts, and the Argo hello-world workflow succeeds.
 - For [#63](https://github.com/flok-ai/infrastructure/issues/63), verify that platform-services still connects to `workflow` after the database cleanup.
 - For the local-dev artifact grant, verify that `make plan-shared` adds the container-scoped role assignment. After applying, use `ai-sdlc-local-dev` from an allowed IP to upload, read, and delete a test blob in the `artifacts` container.
-- For [#47](https://github.com/flok-ai/infrastructure/issues/47), run `make init-kv-secrets` before planning: the role assignments are scoped to the three `viewer-*` secrets, which must exist. Verify that the plan then adds only the three `platform-services-mi` role assignments and the `platform-services-secrets` SecretProviderClass. The placeholder secrets come from the script and do not appear in the plan. After populating the secrets and applying, verify that a platform-services pod mounting the class sees three files, without printing their values.
+- For [#47](https://github.com/flok-ai/infrastructure/issues/47), run `make init-kv-secrets` before planning: the role assignments are scoped to the two `github-*` and one `session-password` secrets, which must exist. Verify that the plan then adds only the three `platform-services-mi` role assignments and the `platform-services-secrets` SecretProviderClass. The placeholder secrets come from the script and do not appear in the plan. After populating the secrets and applying, verify that a platform-services pod mounting the class sees three files, without printing their values.
 - For [#60](https://github.com/flok-ai/infrastructure/issues/60), verify that the Terraform plan adds only the `agents/run-reporter` ServiceAccount. After applying, run `kubectl -n agents get sa run-reporter -o yaml` and confirm that `automountServiceAccountToken: false` is set and the `azure.workload.identity/client-id` annotation is absent.
 - For [#46](https://github.com/flok-ai/infrastructure/issues/46), verify the staged plans add only `reviewer-mi`, its federated credential, the gateway-key role assignment and `reviewer-secrets`. Expect an in-place client ID annotation on the existing `reviewer` ServiceAccount. After applying, verify that a reviewer test pod can read the mounted gateway-key file without printing its value.
 - For [#74](https://github.com/flok-ai/infrastructure/issues/74), apply only after the broker's `0.3.0` image has been published by the new [publish workflow](https://github.com/flok-ai/github-broker/blob/main/.github/workflows/publish.yml). Review `make plan-identities` for exactly one role assignment destroyed (`github_broker_acr_import`) and no other changes. After applying, verify that the next broker release workflow run still pulls the SHA image and pushes the version tag.
