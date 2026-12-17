@@ -77,8 +77,9 @@ module "identities" {
   artifacts_container_id       = module.shared.storage.artifacts.container_id
   artifacts_storage_account_id = module.shared.storage.artifacts.id
 
-  workload_identities    = toset(keys(merge(local.workload_identities, local.agent_identities)))
-  key_vault_secret_names = var.key_vault_secret_names
+  workload_identities     = toset(keys(merge(local.workload_identities, local.agent_identities, local.trusted_step_identities)))
+  trusted_step_identities = toset(keys(local.trusted_step_identities))
+  key_vault_secret_names  = var.key_vault_secret_names
 }
 
 # =============
@@ -129,7 +130,7 @@ module "cluster" {
   kubelet_identity       = module.identities.kubelet
   workload_identity_ids  = { for k, mi in module.identities.workloads : k => mi.id }
 
-  workload_identities = merge(local.workload_identities, local.agent_identities)
+  workload_identities = merge(local.workload_identities, local.agent_identities, local.trusted_step_identities)
 }
 
 # ============
@@ -143,7 +144,8 @@ module "kubernetes" {
   workload_client_ids = { for k, mi in module.identities.workloads : k => mi.client_id }
   agent_roles         = var.agent_roles
 
-  agent_secret_provider_class_names = var.agent_secret_provider_class_names
+  agent_secret_provider_class_names        = var.agent_secret_provider_class_names
+  trusted_step_secret_provider_class_names = var.trusted_step_secret_provider_class_names
 
   platform_namespace      = var.platform_namespace
   argo_namespace          = var.argo_namespace
@@ -178,7 +180,8 @@ module "platform_stop_mi" {
 # =====================
 #  Workload Identities
 # =====================
-# Platform services and the approved agent secret-read exceptions (#26, #46) stay separate.
+# Platform services, the approved agent secret-read exceptions (#26, #46) and the
+# trusted steps' gateway-key reads (#79) stay separate.
 # Each key becomes one managed identity with one federated credential per service account.
 # Service accounts are created by the kubernetes module; Helm charts reference them by name.
 # `namespace` also sets the federated credential subject (cluster module).
@@ -189,6 +192,14 @@ locals {
     for role in keys(var.agent_secret_provider_class_names) : role => {
       namespace        = var.agents_namespace
       service_accounts = [role]
+    }
+  }
+
+  # Foreman and run-reporter keep their existing ServiceAccount resources (#79).
+  trusted_step_identities = {
+    for step in keys(var.trusted_step_secret_provider_class_names) : step => {
+      namespace        = var.agents_namespace
+      service_accounts = [step]
     }
   }
 

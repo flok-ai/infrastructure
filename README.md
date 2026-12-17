@@ -88,7 +88,7 @@ POC sizing, not a production recommendation. All pools autoscale within these bo
 | `platform` | Platform-services app (workflow and artifact APIs) | ServiceAccount `platform-services`; caller authentication RBAC; SecretProviderClass `platform-services-secrets` |
 | `argo` | Argo Workflows controller and server | ServiceAccounts `argo-workflow-controller`, `argo-server`; controller config Role |
 | `github-broker` | GitHub token broker | ServiceAccount `token-broker` |
-| `agents` | Agent workflow pods and the trusted `foreman` and `run-reporter` steps | ServiceAccounts `planner`, `coder`, `reviewer`, `open-pr`, `foreman`, `run-reporter`, `argo-executor`; Roles for the Argo controller, executor and platform-services; SecretProviderClasses `coder-secrets`, `planner-secrets`, `reviewer-secrets`; NetworkPolicy `deny-imds` |
+| `agents` | Agent workflow pods and the trusted `foreman` and `run-reporter` steps | ServiceAccounts `planner`, `coder`, `reviewer`, `open-pr`, `foreman`, `run-reporter`, `argo-executor`; Roles for the Argo controller, executor and platform-services; SecretProviderClasses `coder-secrets`, `planner-secrets`, `reviewer-secrets`, `foreman-secrets`, `run-reporter-secrets`; NetworkPolicy `deny-imds` |
 | `kube-system` | — | ConfigMap `container-azm-ms-agentconfig` (container log filters) |
 
 Agent pods run LLM-driven code, so `agents` has two extra controls:
@@ -122,8 +122,8 @@ Each Azure-federated ServiceAccount is trusted by one managed identity through a
   │  argo-server                           │ ── no Azure identity
   └────────────────────────────────────────┘
   ┌─ agents  (untrusted: PSS baseline, IMDS blocked) ┐
-  │  foreman      (trusted bootstrap step) │ ── no Azure identity
-  │  run-reporter (trusted exit handler)   │ ── no Azure identity
+  │  foreman      (trusted bootstrap step) │ ══FIC══► foreman-mi       ┐ Gateway key only
+  │  run-reporter (trusted exit handler)   │ ══FIC══► run-reporter-mi  ┘ (#79)
   │  planner                               │ ══FIC══► planner-mi       ┐ Secret reads only
   │  coder                                 │ ══FIC══► coder-mi         │ (#26, #46)
   │  reviewer                              │ ══FIC══► reviewer-mi      ┘
@@ -147,7 +147,8 @@ KEY VAULT  ai-sdlc-{suffix}-kv                      ·· no workload grant at va
 │
 ├─ secret  token-broker-gh-app-private-key◄── Secrets User ── gh-token-broker-mi
 ├─ secret  agent-gpg-private-key          ◄── Secrets User ── coder-mi
-├─ secret  vercel-ai-gateway-api-key      ◄── Secrets User ── coder-mi, planner-mi, reviewer-mi
+├─ secret  vercel-ai-gateway-api-key      ◄── Secrets User ── coder-mi, planner-mi, reviewer-mi,
+│                                                             foreman-mi, run-reporter-mi
 ├─ secret  github-oauth-client-id         ◄── Secrets User ── platform-services-mi
 ├─ secret  github-oauth-client-secret     ◄── Secrets User ── platform-services-mi
 ├─ secret  session-password               ◄── Secrets User ── platform-services-mi
@@ -176,17 +177,17 @@ One table per service. Rows are the narrowest scope a grant can land on; columns
 
 **Key Vault** — `Key Vault Secrets User`, one assignment per secret
 
-| Secret | `gh-token-broker` | `platform-services` | `planner` | `coder` | `reviewer` |
-|---|:---:|:---:|:---:|:---:|:---:|
-| `token-broker-gh-app-private-key` | Read | | | | |
-| `agent-gpg-private-key` | | | | Read | |
-| `vercel-ai-gateway-api-key` | | | Read | Read | Read |
-| `github-oauth-client-id` | | Read | | | |
-| `github-oauth-client-secret` | | Read | | | |
-| `session-password` | | Read | | | |
-| `agent-gpg-public-key` | | | | | |
-| `agent-gpg-fingerprint` | | | | | |
-| `argo-executor-token` | | | | | |
+| Secret | `gh-token-broker` | `platform-services` | `planner` | `coder` | `reviewer` | `foreman` | `run-reporter` |
+|---|:---:|:---:|:---:|:---:|:---:|:---:|:---:|
+| `token-broker-gh-app-private-key` | Read | | | | | | |
+| `agent-gpg-private-key` | | | | Read | | | |
+| `vercel-ai-gateway-api-key` | | | Read | Read | Read | Read | Read |
+| `github-oauth-client-id` | | Read | | | | | |
+| `github-oauth-client-secret` | | Read | | | | | |
+| `session-password` | | Read | | | | | |
+| `agent-gpg-public-key` | | | | | | | |
+| `agent-gpg-fingerprint` | | | | | | | |
+| `argo-executor-token` | | | | | | | |
 
 **Blob Storage**
 
@@ -247,8 +248,9 @@ The network rules let every node reach these services. Only the identity grants 
 - For [#63](https://github.com/flok-ai/infrastructure/issues/63), verify that platform-services still connects to `workflow` after the database cleanup.
 - For the local-dev artifact grant, verify that `make plan-shared` adds the container-scoped role assignment. After applying, use `ai-sdlc-local-dev` from an allowed IP to upload, read, and delete a test blob in the `artifacts` container.
 - For [#47](https://github.com/flok-ai/infrastructure/issues/47), run `make init-kv-secrets` before planning: the role assignments are scoped to the two `github-*` and one `session-password` secrets, which must exist. Verify that the plan then adds only the three `platform-services-mi` role assignments and the `platform-services-secrets` SecretProviderClass. The placeholder secrets come from the script and do not appear in the plan. After populating the secrets and applying, verify that a platform-services pod mounting the class sees three files, without printing their values.
-- For [#60](https://github.com/flok-ai/infrastructure/issues/60), verify that the Terraform plan adds only the `agents/run-reporter` ServiceAccount. After applying, run `kubectl -n agents get sa run-reporter -o yaml` and confirm that `automountServiceAccountToken: false` is set and the `azure.workload.identity/client-id` annotation is absent.
+- For [#60](https://github.com/flok-ai/infrastructure/issues/60), verify that the Terraform plan adds only the `agents/run-reporter` ServiceAccount. After applying, run `kubectl -n agents get sa run-reporter -o yaml` and confirm that `automountServiceAccountToken: false` is set and, until #79 is applied, the `azure.workload.identity/client-id` annotation is absent.
 - For [#46](https://github.com/flok-ai/infrastructure/issues/46), verify the staged plans add only `reviewer-mi`, its federated credential, the gateway-key role assignment and `reviewer-secrets`. Expect an in-place client ID annotation on the existing `reviewer` ServiceAccount. After applying, verify that a reviewer test pod can read the mounted gateway-key file without printing its value.
+- For [#79](https://github.com/flok-ai/infrastructure/issues/79), run the staged plans. `make plan-identities` should add only `foreman-mi`, `run-reporter-mi` and their two gateway-key role assignments. `make plan-cluster` should add only the `agents-foreman` and `agents-run-reporter` federated credentials. `make plan-k8s` should add only `foreman-secrets` and `run-reporter-secrets`, and update the `foreman` and `run-reporter` ServiceAccounts in place with the client ID annotation. `run-reporter` must keep `automountServiceAccountToken: false`, and the `deny-imds` NetworkPolicy must not change. After applying, check that a labeled test pod as each ServiceAccount mounts its class and sees only `vercel-ai-gateway-api-key`, without printing the value. Also check that it fails to mount `reviewer-secrets`.
 - For [#74](https://github.com/flok-ai/infrastructure/issues/74), apply only after the broker's `0.3.0` image has been published by the new [publish workflow](https://github.com/flok-ai/github-broker/blob/main/.github/workflows/publish.yml). Review `make plan-identities` for exactly one role assignment destroyed (`github_broker_acr_import`) and no other changes. After applying, verify that the next broker release workflow run still pulls the SHA image and pushes the version tag.
 - Review the [ADR-017 cleanup plans](./docs/deployment.md#retire-hmac-credentials-after-adr-017-cutover) and verify a full workflow run after applying the cleanup.
 - After the platform stop schedule change reaches the default branch, verify that GitHub schedules a run for 20:17 in `Europe/Berlin`. Check actual start times in Actions for scheduling delays.

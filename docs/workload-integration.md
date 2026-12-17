@@ -13,7 +13,18 @@ Key Vault values were populated under #21. Don't rerun initialization or reset f
 ## Trusted foreman step (ADR-017)
 
 - Run the bootstrap step as `foreman` in `agents`. It uses a projected ServiceAccount token with audience `platform-services` to register the run.
-- The ServiceAccount has no Kubernetes Secret-create grant, Azure workload identity, or Key Vault access.
+- The ServiceAccount has no Kubernetes Secret-create grant. Its only Azure access is the gateway-key read below (#79).
+
+## Trusted step gateway-key mounts (#79)
+
+| ServiceAccount / identity | SecretProviderClass | Mounted file names |
+|---|---|---|
+| `foreman` / `foreman-mi` | `foreman-secrets` | `vercel-ai-gateway-api-key` |
+| `run-reporter` / `run-reporter-mi` | `run-reporter-secrets` | `vercel-ai-gateway-api-key` |
+
+- Root `trusted_step_secret_provider_class_names` selects the steps and class names. The root output `trusted_step_secret_provider_classes` returns the names.
+- Both steps call the cheapest model tier once per run to write a TL;DR: the foreman for the issue ([workflows#52](https://github.com/flok-ai/workflows/issues/52)), the run reporter for the pull request ([workflows#55](https://github.com/flok-ai/workflows/issues/55)). Decision: [platform-services#116](https://github.com/flok-ai/platform-services/issues/116).
+- Wire them like the agent mounts below: pod label `azure.workload.identity/use: "true"` and a read-only CSI volume with the class from the table. `run-reporter` keeps `automountServiceAccountToken: false`; the CSI mount doesn't need the automounted token, as the planner mount shows.
 
 ## Agent secret mounts (#18, #26, #38, #46)
 

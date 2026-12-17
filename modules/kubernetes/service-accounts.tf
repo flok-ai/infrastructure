@@ -17,12 +17,13 @@ locals {
     }
   ]...)
 
-  # Preserve Kubernetes access at the existing addresses after removing Azure federation.
+  # Preserve Kubernetes access at the existing addresses. Foreman is defined here, not in
+  # var.workload_identities, so its gateway-key identity (#79) annotates the same resource.
   platform_service_accounts = merge(
     local.federated_service_accounts,
     {
       "${var.agents_namespace}/foreman" = {
-        identity  = null
+        identity  = contains(keys(var.trusted_step_secret_provider_class_names), "foreman") ? "foreman" : null
         namespace = var.agents_namespace
         name      = "foreman"
       }
@@ -53,11 +54,15 @@ resource "kubernetes_service_account_v1" "platform" {
 # after every Workflow, including failed and timed-out ones). Trusted step
 # like foreman, written by the human developer, not an agent.
 # Platform-services allows it only to report a run's final status, once
-# (POST /api/runs/report). No Azure identity, no Kubernetes API access.
+# (POST /api/runs/report). No Kubernetes API access. Its only Azure identity
+# reads the AI gateway key (#79).
 resource "kubernetes_service_account_v1" "run_reporter" {
   metadata {
     name      = "run-reporter"
     namespace = kubernetes_namespace_v1.ns[var.agents_namespace].metadata[0].name
+    annotations = contains(keys(var.trusted_step_secret_provider_class_names), "run-reporter") ? {
+      "azure.workload.identity/client-id" = var.workload_client_ids["run-reporter"]
+    } : {}
   }
 
   automount_service_account_token = false

@@ -129,6 +129,14 @@ resource "azurerm_role_assignment" "reviewer_on_ai_gateway_key" {
   principal_id         = azurerm_user_assigned_identity.workloads["reviewer"].principal_id
 }
 
+# Foreman and run-reporter need only the gateway key for their per-run TL;DR call (#79).
+resource "azurerm_role_assignment" "trusted_steps_on_ai_gateway_key" {
+  for_each             = var.trusted_step_identities
+  role_definition_name = "Key Vault Secrets User"
+  scope                = "${var.key_vault_id}/secrets/${var.key_vault_secret_names.vercel_ai_gateway_api_key}"
+  principal_id         = azurerm_user_assigned_identity.workloads[each.value].principal_id
+}
+
 resource "azurerm_role_assignment" "github_broker_acr_push" {
   role_definition_name = "AcrPush"
   scope                = var.container_registry_id

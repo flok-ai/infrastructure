@@ -248,6 +248,16 @@ variable "agent_secret_provider_class_names" {
   }
 }
 
+variable "trusted_step_secret_provider_class_names" {
+  type        = map(string)
+  description = "Trusted step ServiceAccount in the agents namespace to CSI class name. Each step gets its own identity that reads only the AI gateway key (#79)."
+
+  validation {
+    condition     = alltrue([for step in keys(var.trusted_step_secret_provider_class_names) : contains(["foreman", "run-reporter"], step)])
+    error_message = "Only foreman and run-reporter are approved for the gateway key (#79)."
+  }
+}
+
 variable "platform_services_secret_provider_class_name" {
   type        = string
   description = "SecretProviderClass name referenced by the platform-services Deployment in the platform namespace. Mounts GitHub OAuth and session secrets (#47)."
