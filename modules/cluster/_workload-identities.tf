@@ -1,7 +1,7 @@
 # =====================
 #  Workload Identities
 # =====================
-# Platform services plus the approved planner/coder secret-read exception (#26).
+# Platform services plus the approved agent and trusted step secret-read exceptions (#26, #46, #79).
 # one federated credential per Kubernetes ServiceAccount it runs as.
 
 locals {

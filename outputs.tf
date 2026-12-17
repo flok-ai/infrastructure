@@ -22,6 +22,11 @@ output "github_workflows" {
   }
 }
 
+output "trusted_step_secret_provider_classes" {
+  description = "SecretProviderClass names for the foreman and run-reporter workflow templates (#79)."
+  value       = module.kubernetes.trusted_step_secret_provider_classes
+}
+
 output "platform_stop" {
   description = "Repository Actions variables for the stop workflow; identifiers only, no credentials."
   value = {

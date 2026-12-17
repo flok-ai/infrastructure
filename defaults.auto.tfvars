@@ -100,5 +100,11 @@ agent_secret_provider_class_names = {
   reviewer = "reviewer-secrets"
 }
 
+# #79 approves gateway-key-only identities for these trusted steps.
+trusted_step_secret_provider_class_names = {
+  foreman      = "foreman-secrets"
+  run-reporter = "run-reporter-secrets"
+}
+
 github_broker_secret_provider_class_name     = "github-broker-secrets"
 platform_services_secret_provider_class_name = "platform-services-secrets"

@@ -67,6 +67,11 @@ variable "agent_secret_provider_class_names" {
   description = "Agent role to CSI class name, separate from platform ServiceAccounts."
 }
 
+variable "trusted_step_secret_provider_class_names" {
+  type        = map(string)
+  description = "Trusted step ServiceAccount in the agents namespace to CSI class name. Gateway key only (#79)."
+}
+
 variable "github_broker_secret_provider_class_name" {
   type        = string
   description = "SecretProviderClass name referenced by the token-broker Deployment in the github-broker namespace."

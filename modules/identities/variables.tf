@@ -48,11 +48,21 @@ variable "artifacts_storage_account_id" {
 
 variable "workload_identities" {
   type        = set(string)
-  description = "Workload identity names, including the approved agent secret-read identities (#26, #46)."
+  description = "Workload identity names, including the approved agent and trusted step secret-read identities (#26, #46, #79)."
 
   validation {
     condition     = alltrue([for k in ["platform-services", "gh-token-broker", "coder", "planner", "reviewer"] : contains(var.workload_identities, k)])
     error_message = "Must include platform-services, gh-token-broker, coder, planner and reviewer because grants reference them."
+  }
+}
+
+variable "trusted_step_identities" {
+  type        = set(string)
+  description = "Trusted step identities that read only the AI gateway key (#79)."
+
+  validation {
+    condition     = alltrue([for k in var.trusted_step_identities : contains(var.workload_identities, k)])
+    error_message = "Every trusted step identity must be in workload_identities."
   }
 }
 
