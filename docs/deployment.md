@@ -97,7 +97,7 @@ env -u ARGO_SERVER argo submit --namespace agents --watch workflows/argo-hello-w
 
 ## Maintain the container registry
 
-The registry (Basic SKU) has no retention policy, and CI pushes a `sha-<commit>` tag on every merge. Cleanup and release locking run by hand with the Azure CLI, from your machine: they are not Terraform resources, and neither agents nor GitHub Actions have this access. They need `az` (logged in), `docker` with buildx, and `jq`. `ACR_NAME` defaults to the `summary` Terraform output; override it as a Make variable if that output is unavailable.
+The registry (Basic SKU) has no retention policy, and CI pushes a `sha-<commit>` tag on every merge. Run the cleanup and release-lock Make targets from your machine with `az` (logged in), `docker` with buildx, and `jq`. `ACR_NAME` defaults to the `summary` Terraform output. Override it as a Make variable if that output is unavailable.
 
 Every destructive step has a dry run. Read it before the live run.
 
@@ -126,6 +126,15 @@ make sweep-acr
 - Do not add `--untagged` to the purge. The built-in option lists the untagged children of kept indexes as orphans. Deleting those would leave a tag whose image cannot be pulled.
 - Afterwards, pull a few images, for example a release tag and `latest` of each repository, to confirm they still resolve.
 - Anything that pins an older `sha-*` tag or digest breaks once it is purged. Check before the live run.
+
+### Verify release locking from GitHub Actions
+
+For [#82](https://github.com/flok-ai/infrastructure/issues/82), run the probe from a GitHub Actions job using each publisher's existing `production` environment and Azure OIDC identity. Microsoft documents locking under [AcrPush](https://learn.microsoft.com/en-us/azure/container-registry/container-registry-rbac-built-in-roles-directory-reference#acrpush). The probe checks the deployed grant on this registry.
+
+1. Push a fresh OCI index to a disposable repository with both a test version tag and a `sha-*` tag. Use the same digest for both tags to test whether SHA tags remain purgeable when a release shares their manifest.
+2. Resolve the version tag’s digest and read the index with `docker buildx imagetools inspect --raw`. Run `az acr repository update --name <registry> --image <ref> --write-enabled false` for the version tag, its digest and each child digest. Use `az acr repository show --name <registry> --image <ref> --query changeableAttributes` to check that each has `writeEnabled: false`.
+3. Try pushing a different digest to the same version tag and confirm ACR rejects it. Confirm the `sha-*` tag still has `writeEnabled: true`. For the purge check, use a SHA tag outside the five newest SHA tags in its repository.
+4. Record the workflow run and any failing command on #82 before considering RBAC changes. After the probe, the registry maintainer can unlock and remove the disposable repository.
 
 ## After apply — manual steps
 
