@@ -2,6 +2,12 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Removed
+
+- **GitHub image publisher identities** for `agent-images`, `platform-services` and `github-broker`, with their federated credentials, `AcrPush` assignments and the `github_workflows` output. This repo now manages only the infrastructure needed to run the platform.
+
 ## [0.3.0] - 2026-12-08
 
 This release supports Kubernetes ServiceAccount authentication for workflow calls and provides the Key Vault mounts for GitHub OAuth sign-in. It retires unused Argo infrastructure while keeping the Kubernetes ServiceAccounts.

@@ -8,6 +8,7 @@ Project-specific instructions for any agent working in this repo, alongside the 
 ## About this repo
 
 - Terraform for [flok](https://github.com/flok-ai) on Azure: one AKS cluster plus its backing services. Single environment (`dev`).
+- Scope: only what is needed to run the platform. Infrastructure for building Flok, such as image publisher identities, does not belong here.
 - Infrastructure choices and trade-offs: [`docs/decisions-log.md`](./docs/decisions-log.md). Read it before changing anything.
 
 ## Reading order
@@ -42,7 +43,7 @@ If an ADR and this repo disagree, flag it to the human developer. Don't silently
 - **Foreman uses its ServiceAccount to register runs (ADR-017, #54).** It has no Kubernetes Secret-create grant.
 - **Foreman and run-reporter read only the AI gateway key (#79).** Each has a dedicated identity with `Key Vault Secrets User` on `vercel-ai-gateway-api-key` alone, for a once-per-run TL;DR call. Neither gets Kubernetes API access from this grant, and `run-reporter` keeps token automount off.
 - **Least privilege per identity.** Scope role assignments to the narrowest resource, e.g. a container rather than its account. Don't share an identity between components with different access needs.
-- **Only GitHub Actions pushes to ACR.** `AcrPush` goes only to the three GitHub OIDC identities, each federated to the `production` environment of one repo (`flok-ai/agent-images`, `flok-ai/platform-services`, `flok-ai/github-broker`). Nothing in the cluster gets push.
+- **This repo grants no image push access.** Publisher identities and their GitHub federation are managed outside it. Nothing in the cluster gets push.
 - **Config is not a boundary.** Network rules, firewall rules and RBAC are mitigations. Name what they actually enforce.
 
 ## Terraform conventions

@@ -53,7 +53,7 @@ make plan            # expect: no changes
 
 - `-target` is used for staging only. The final untargeted `plan` confirms nothing was missed.
 - Cluster commands use the separate `cluster` root output, which depends only on `module.cluster`. The combined `summary` output may not be saved until the Kubernetes stage is applied.
-- Identities and their role assignments on shared resources survive cluster rebuilds. Cluster recreation updates workload federation to its OIDC issuer. The identity resource group and the dedicated control-plane, kubelet and GitHub publisher identities have `prevent_destroy` guards.
+- Identities and their role assignments on shared resources survive cluster rebuilds. Cluster recreation updates workload federation to its OIDC issuer. The identity resource group and the dedicated control-plane and kubelet identities have `prevent_destroy` guards.
 - On a new cluster, apply the cluster stage before `make plan-k8s`: `kubernetes_manifest` needs the SecretProviderClass CRD schema at plan time, and the CRD comes with the cluster's CSI add-on.
 - Apply `module.kubernetes` immediately after the cluster stage: it installs the monitor agent ConfigMap. See [monitoring costs](./monitoring.md).
 
@@ -97,7 +97,7 @@ env -u ARGO_SERVER argo submit --namespace agents --watch workflows/argo-hello-w
 
 ## Maintain the container registry
 
-The registry (Basic SKU) has no retention policy, and CI pushes a `sha-<commit>` tag on every merge. Cleanup and release locking run by hand with the Azure CLI, from your machine: they are not Terraform resources, and neither agents nor GitHub Actions have this access. They need `az` (logged in), `docker` with buildx, and `jq`. `ACR_NAME` defaults to the `summary` Terraform output; override it as a Make variable if that output is unavailable.
+The registry (Basic SKU) has no retention policy, and CI pushes a `sha-<commit>` tag on every merge. Cleanup and release locking run by hand with the Azure CLI, from your machine: they are not Terraform resources, and this repo grants neither agents nor GitHub Actions this access. They need `az` (logged in), `docker` with buildx, and `jq`. `ACR_NAME` defaults to the `summary` Terraform output; override it as a Make variable if that output is unavailable.
 
 Every destructive step has a dry run. Read it before the live run.
 

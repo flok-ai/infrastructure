@@ -14,14 +14,6 @@ output "summary" {
   }
 }
 
-output "github_workflows" {
-  value = {
-    agent_images      = module.identities.github_agent_images_acr_push
-    platform_services = module.identities.github_platform_services_acr_push
-    github_broker     = module.identities.github_broker_acr_push
-  }
-}
-
 output "trusted_step_secret_provider_classes" {
   description = "SecretProviderClass names for the foreman and run-reporter workflow templates (#79)."
   value       = module.kubernetes.trusted_step_secret_provider_classes

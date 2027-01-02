@@ -4,6 +4,8 @@
 
 Terraform for [flok](https://github.com/flok-ai) on Azure: one AKS cluster plus the backing services it needs. Single environment (dev).
 
+Scope: the infrastructure needed to run the platform, not to build it. Identities that publish images to the registry are part of Flok's development infrastructure and are managed outside this repo.
+
 > [!IMPORTANT]
 > All infrastructure modules were deployed successfully by the human developer on 2026-10-22. Argo hello-world succeeded on 2026-11-05. The agent workflow ran end to end on 2026-11-11, and the GitHub token broker was verified live on 2026-11-18. Agents verify offline only; see [Unverified](#unverified).
 
@@ -50,7 +52,7 @@ Resource group names carry no random suffix. AKS creates its own node resources 
 | Entra app + service principal | `ai-sdlc-local-dev` | shared | Runs the artifact service from a laptop; credential created manually |
 | AKS cluster | `ai-sdlc-{suffix}-cluster` | cluster | Free tier; Entra ID + Azure RBAC, local accounts off; OIDC issuer and workload identity; Azure CNI Overlay with Cilium; Key Vault CSI add-on |
 | Data collection rule | `MSCI-northeurope-{cluster}` | cluster | Container Insights: `ContainerLogV2`, `KubeEvents`, `KubePodInventory` |
-| Managed identities | 11, see [Identity and access model](#identity-and-access-model-iam) | identities, platform_stop_mi | User-assigned |
+| Managed identities | 10, see [Identity and access model](#identity-and-access-model-iam) | identities, platform_stop_mi | User-assigned |
 | Role assignments | see [Identity and access model](#identity-and-access-model-iam) | shared, identities, cluster, platform_stop_mi | Scoped to the narrowest resource |
 
 ### Network access
@@ -67,7 +69,7 @@ Resource group names carry no random suffix. AKS creates its own node resources 
 |---|---|
 | Key Vault, the artifacts storage account | Public endpoint, default deny. Allow AKS subnet via service endpoint and `admin_ip_ranges`; trusted Azure service bypass is also enabled. Authentication and role assignments still apply. |
 | PostgreSQL | Public endpoint, firewall: cluster egress IP, `admin_ip_ranges`. Flexible Server has no service endpoint support. Public endpoint does not imply public-internet routing between Azure services; see [Microsoft global network](https://learn.microsoft.com/en-us/azure/networking/microsoft-global-network). |
-| ACR | Public endpoint. Basic SKU has no network rules. Kubelet pulls; only the three GitHub push identities can push. |
+| ACR | Public endpoint. Basic SKU has no network rules. Kubelet pulls. This repo grants no push role. |
 
 Egress: all cluster outbound traffic leaves via `ai-sdlc-egress-ip`. No egress filtering, except IMDS for `agents`.
 
@@ -236,9 +238,6 @@ The network rules let every node reach these services. Only the identity grants 
 |---|---|---|
 | `ai-sdlc-control-plane-mi` | AKS control plane | Managed Identity Operator → kubelet identity; Network Contributor → nodes subnet, egress IP |
 | `ai-sdlc-kubelet-mi` | AKS nodes | AcrPull → registry |
-| `ai-sdlc-agent-images-github-push-mi` | GitHub `flok-ai/agent-images`, `production` environment | AcrPush → registry |
-| `ai-sdlc-platform-services-github-push-mi` | GitHub `flok-ai/platform-services`, `production` environment | AcrPush → registry |
-| `ai-sdlc-github-broker-github-push-mi` | GitHub `flok-ai/github-broker`, `production` environment | AcrPush → registry |
 | `platform-stop-github-mi` | GitHub `flok-ai/infrastructure`, `prod` environment | Azure Kubernetes Service Contributor Role → cluster; Contributor → PostgreSQL server |
 | Key Vault CSI add-on identity | AKS-managed, on every node | None |
 
@@ -251,13 +250,12 @@ The network rules let every node reach these services. Only the identity grants 
 - For [#60](https://github.com/flok-ai/infrastructure/issues/60), verify that the Terraform plan adds only the `agents/run-reporter` ServiceAccount. After applying, run `kubectl -n agents get sa run-reporter -o yaml` and confirm that `automountServiceAccountToken: false` is set and, until #79 is applied, the `azure.workload.identity/client-id` annotation is absent.
 - For [#46](https://github.com/flok-ai/infrastructure/issues/46), verify the staged plans add only `reviewer-mi`, its federated credential, the gateway-key role assignment and `reviewer-secrets`. Expect an in-place client ID annotation on the existing `reviewer` ServiceAccount. After applying, verify that a reviewer test pod can read the mounted gateway-key file without printing its value.
 - For [#79](https://github.com/flok-ai/infrastructure/issues/79), run the staged plans. `make plan-identities` should add only `foreman-mi`, `run-reporter-mi` and their two gateway-key role assignments. `make plan-cluster` should add only the `agents-foreman` and `agents-run-reporter` federated credentials. `make plan-k8s` should add only `foreman-secrets` and `run-reporter-secrets`, and update the `foreman` and `run-reporter` ServiceAccounts in place with the client ID annotation. `run-reporter` must keep `automountServiceAccountToken: false`, and the `deny-imds` NetworkPolicy must not change. After applying, check that a labeled test pod as each ServiceAccount mounts its class and sees only `vercel-ai-gateway-api-key`, without printing the value. Also check that it fails to mount `reviewer-secrets`.
-- For [#74](https://github.com/flok-ai/infrastructure/issues/74), apply only after the broker's `0.3.0` image has been published by the new [publish workflow](https://github.com/flok-ai/github-broker/blob/main/.github/workflows/publish.yml). Review `make plan-identities` for exactly one role assignment destroyed (`github_broker_acr_import`) and no other changes. After applying, verify that the next broker release workflow run still pulls the SHA image and pushes the version tag.
 - Review the [ADR-017 cleanup plans](./docs/deployment.md#retire-hmac-credentials-after-adr-017-cutover) and verify a full workflow run after applying the cleanup.
 - After the platform stop schedule change reaches the default branch, verify that GitHub schedules a run for 20:17 in `Europe/Berlin`. Check actual start times in Actions for scheduling delays.
 - Verify that applying the [temporary public access override](./docs/deployment.md#temporary-access-from-changing-ip-addresses) permits authorized Key Vault, Blob Storage, and PostgreSQL access from an unlisted IPv4 address. After applying the rollback, confirm that fresh connections from that address are blocked and existing allowlisted clients still work.
-- Before applying [#44](https://github.com/flok-ai/infrastructure/issues/44), list the deployed federated credentials for all four identities with `az identity federated-credential list`. Check the platform stop value in particular: the previous Terraform default used `ref:refs/heads/main`, but both workflow jobs use the `prod` environment.
-- Check that `make plan` shows only the four subject updates.
-- After applying, rerun the three ACR publish workflows and manually dispatch the platform stop workflow to verify sign-in and execution.
+- Before applying [#44](https://github.com/flok-ai/infrastructure/issues/44), list the platform stop identity's deployed federated credential with `az identity federated-credential list`. The previous Terraform default used `ref:refs/heads/main`, but both workflow jobs use the `prod` environment.
+- Check that `make plan` shows only the subject update for #44.
+- After applying, manually dispatch the platform stop workflow to verify sign-in and execution.
 
 Completed checks are in the [verification log](./docs/verification-log.md).
 
