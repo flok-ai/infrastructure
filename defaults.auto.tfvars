@@ -70,19 +70,6 @@ postgres_version   = "17"
 postgres_sku_name  = "B_Standard_B1ms" # Burstable
 postgres_databases = ["workflow"]
 
-# =================
-#  Platform Stop
-# =================
-
-platform_stop = {
-  identity_name = "platform-stop-github-mi"
-  issuer        = "https://token.actions.githubusercontent.com"
-  audience      = "api://AzureADTokenExchange"
-  subject       = "repo:flok-ai@359029669/infrastructure@1429349598:environment:prod"
-  aks_role      = "Azure Kubernetes Service Contributor Role"
-  postgres_role = "Contributor"
-}
-
 # Names only: Terraform never reads the existing values.
 key_vault_secret_names = {
   token_broker_gh_app_private_key = "token-broker-gh-app-private-key"

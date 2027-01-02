@@ -13,6 +13,7 @@ Provisioning of all infrastructure modules was confirmed on 2026-10-22: networki
 - [x] `platform_stop_mi` module: identities-group lookup, identity/federation creation, built-in role assignments and first manual stop workflow.
 
 - [x] [#63](https://github.com/flok-ai/infrastructure/issues/63): the human developer applied the Argo database removal and confirmed in Azure Portal that `workflow` still exists.
+- [x] Platform stop removal: the human developer applied the change and verified that the resources were removed and that `make stop-platform` and `make start-platform` still work (2027-01-02).
 
 ## Credentials and secrets
 

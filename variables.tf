@@ -202,22 +202,6 @@ variable "postgres_databases" {
   description = "One server, separate databases (ADR-005)."
 }
 
-# =================
-#  Platform Stop
-# =================
-
-variable "platform_stop" {
-  type = object({
-    identity_name = string
-    issuer        = string
-    audience      = string
-    subject       = string
-    aks_role      = string
-    postgres_role = string
-  })
-  description = "Platform stop workflow identity, trusted GitHub subject and resource-scoped built-in roles. Issuer and audience are GitHub/Azure-owned OIDC values."
-}
-
 # =====================
 # Key Vault References
 # =====================

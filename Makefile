@@ -28,9 +28,6 @@ plan-cluster:
 plan-k8s:
 	terraform plan -target=module.kubernetes -out plan.tfplan
 
-plan-platform-stop:
-	terraform plan -target=module.platform_stop_mi -out plan.tfplan
-
 # Full plan - should show no changes once all stages are applied
 plan:
 	terraform plan -out plan.tfplan
@@ -56,7 +53,7 @@ POSTGRES_RESOURCE_GROUP ?= $(call tf_platform,AZ_POSTGRES_RESOURCE_GROUP)
 POSTGRES_SERVER_NAME    ?= $(call tf_platform,AZ_POSTGRES_SERVER_NAME)
 
 # Usage: $(call require,NAME,VALUE)
-require = @[ -n "$(2)" ] || { echo "error: $(1) is empty; apply the platform_stop module or set it" >&2; exit 1; }
+require = @[ -n "$(2)" ] || { echo "error: $(1) is empty; apply Terraform or set it" >&2; exit 1; }
 
 .PHONY: start-cluster stop-cluster start-database stop-database start-platform stop-platform kubecontext
 start-cluster stop-cluster:

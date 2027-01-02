@@ -7,6 +7,7 @@ All notable changes to this project are documented here. The format follows [Kee
 ### Removed
 
 - **GitHub image publisher identities** for `agent-images`, `platform-services` and `github-broker`, with their federated credentials, `AcrPush` assignments and the `github_workflows` output. This repo now manages only the infrastructure needed to run the platform.
+- **Scheduled platform stop workflow and its `platform_stop_mi` identity module.** It is internal development infrastructure, and GitHub ran the schedule a few hours to 16 hours late. The `platform_stop` output stays for the manual Make targets, without the workflow sign-in IDs.
 
 ## [0.3.0] - 2026-12-08
 

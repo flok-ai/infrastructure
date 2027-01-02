@@ -47,7 +47,6 @@ make plan-identities && make apply
 make plan-cluster    && make apply
 make kubecontext
 make plan-k8s        && make apply
-make plan-platform-stop && make apply
 make plan            # expect: no changes
 ```
 
@@ -75,7 +74,7 @@ make start-cluster
 
 - `AKS_RESOURCE_GROUP`, `AKS_CLUSTER_NAME`, `POSTGRES_RESOURCE_GROUP` and `POSTGRES_SERVER_NAME` default to the local `platform_stop` Terraform output; override them in your shell or as Make variables. The commands fail before calling Azure if a value is empty.
 - Start the platform before running Terraform against Kubernetes resources.
-- The **Platform stop** GitHub workflow is scheduled daily at 20:17 Munich time (`Europe/Berlin`) and can be dispatched manually. GitHub can delay scheduled starts. The workflow stops AKS and PostgreSQL in parallel jobs. Copy `terraform output -json platform_stop` values into repository Actions variables. The output uses the workflow's `AZ_POSTGRES_RESOURCE_GROUP` / `AZ_POSTGRES_SERVER_NAME` names. Both jobs use the `prod` environment, which is the context in the OIDC subject for `flok-ai/infrastructure`.
+- Stopping is manual: nothing in this repo stops the platform on a schedule. An earlier GitHub Actions workflow was scheduled for the evening but ran from a few hours to 16 hours late. GitHub documents that [scheduled runs can be delayed](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule).
 - [AKS considerations](https://learn.microsoft.com/en-us/azure/aks/start-stop-cluster): restart depends on capacity; wait 15–30 minutes after stopping before starting. Standalone pods are deleted. [PostgreSQL restarts automatically after seven days](https://learn.microsoft.com/en-us/azure/postgresql/configure-maintain/how-to-stop-server); storage and other retained services remain billable.
 
 ## Install Argo Workflows
